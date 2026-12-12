@@ -17,7 +17,11 @@ A **small retained-widget set** that:
 2. Accepts Chakai-shaped messages (key; mouse optional)
 3. Renders into a clipped region `(x, y, w, h)` via **Irodori**
 4. Exposes focus / blur when it takes keyboard input
-5. **Never** talks to the console (**Kuchi** is below Chakai only)
+5. **Never** talks to the console (**Kuchi** is below Chakai only; Ishidatami never calls it)
+
+Ishidatami is an independent repo: clone it alone and it builds and unit-tests. It is
+consumed by pinning a git tag. What it requires from upstream is listed in
+[relations.md](relations.md#requires).
 
 ### MVP widget set (only these)
 
@@ -43,8 +47,8 @@ boring.
 
 - Direct `printf` / Win32 console / POSIX tty
 - Forms engine (**Toi** builds on these stones)
-- Motion math (**Todomari** may drive spinner feel later)
-- Full mouse matrix (**Ryouiki** can add hits later)
+- Motion math (Todomari values, if an app uses them, arrive as Chakai messages; Ishidatami does not link Todomari)
+- Full mouse matrix (apps/Toi may register widget regions in Ryouiki; Ishidatami does not link Ryouiki)
 - Cloning Bubbles package APIs or names
 
 ---

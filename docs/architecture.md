@@ -17,10 +17,22 @@ ishidatami/
     progress.c
     confirm.c
   tests/
+    fakes/
+      chakai_fake.h
+      chakai_fake.c
   examples/settings_screen.c
+  cmake/
+    Dependencies.cmake
+  docs/
   CMakeLists.txt
+  CHANGELOG.md
+  Containerfile
+  .gitignore
   README.md
 ```
+
+Public API and versioning promises: [contract.md](contract.md). Upstream dependencies:
+[relations.md#requires](relations.md#requires).
 
 ---
 
@@ -57,13 +69,13 @@ Same pattern for the other four.
 
 ## Best approaches
 
-1. **Ship fewer, finish them** — six solid stones beat twenty half ports.
+1. **Ship fewer, finish them** — five solid stones beat twenty half ports.
 2. **Retained state** — matches Chakai; avoid rebuilding widgets ad hoc each frame without clear ownership.
 3. **Clip is mandatory** — widgets must respect `w,h` via Irodori truncate.
 4. **Focus is explicit** — do not steal keys when unfocused.
 5. **Composition over inheritance** — settings screen is plain C structs side by side.
 6. **Snapshot tests** — render output bit-rots fastest without goldens.
-7. **Spinner may use Todomari later** — start with simple tick frames.
+7. **Spinner starts with simple tick frames** — smoothed values from Todomari, if an app uses it, arrive as Chakai messages (Ishidatami does not link Todomari).
 
 ---
 
@@ -73,5 +85,5 @@ Same pattern for the other four.
 |-------|----------|
 | Umbrella vs per-widget headers | Convenience vs clear deps |
 | stb single-header widgets | Copy-paste embed vs clearer static lib for MSVC apps |
-| Mouse | Nice with Ryouiki; keyboard-only MVP is enough |
+| Mouse | Hit targets via apps/Toi registering reported regions in Ryouiki; keyboard-only MVP is enough |
 | Immediate mode | Faster prototypes; diverges from Chakai mental model |

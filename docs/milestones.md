@@ -2,33 +2,75 @@
 
 ## Milestones
 
-### M0 — List + Confirm
+| Milestone | Release tag | Requires (upstream) |
+|-----------|-------------|---------------------|
+| M0 — List + Confirm | v0.1.0 | Chakai >= v0.1.0, Irodori >= v0.1.0 |
+| M1 — Input + Viewport | v0.2.0 | Chakai >= v0.1.0, Irodori >= v0.2.0 (truncate) |
+| M2 — Progress / spinner | v0.3.0 | Chakai >= v0.2.0 (tick commands), Irodori >= v0.2.0 |
+| M3 — Polish | v0.4.0 | Chakai >= v0.2.0, Irodori >= v0.2.0 |
+
+See [relations.md](relations.md#requires) for the authoritative dependency table and
+[contract.md](contract.md#versioning) for the tag scheme.
+
+### M0 — List + Confirm (release: v0.1.0)
+**Goal:** the two simplest widgets work as pure update/view functions with a first demo.
+
+**Deliverables:**
 - [ ] List selection (up/down/enter)
 - [ ] Confirm modal
 - [ ] Example: pick item → confirm
 
-### M1 — Input + Viewport
+**Verify:** `ctest -L unit` passes the list and confirm golden tests; the example picks an item and shows the confirm modal.
+**Requires:** Chakai >= v0.1.0, Irodori >= v0.1.0.
+
+### M1 — Input + Viewport (release: v0.2.0)
+**Goal:** text entry and scrolling work and are clipped correctly.
+
+**Deliverables:**
 - [ ] Single-line input (UTF-8 basic)
 - [ ] Viewport scroll
 - [ ] Clip + Irodori truncate verified
 
-### M2 — Progress / spinner
+**Verify:** `ctest -L unit` passes input, viewport and clip/truncate golden tests (including a multibyte case).
+**Requires:** Chakai >= v0.1.0, Irodori >= v0.2.0 (width-correct truncate; see Open items in [contract.md](contract.md#open-items)).
+
+### M2 — Progress / spinner (release: v0.3.0)
+**Goal:** progress and spinner animate on ticks and all five widgets compose in one screen.
+
+**Deliverables:**
 - [ ] Determinate bar
 - [ ] Spinner frames on Chakai tick
 - [ ] Settings screen using all five
 
 **Exit:** settings-style UI with **zero** raw VT in app code.
 
-### M3 — Polish
-- [ ] Focus handoff helpers (or Ryouiki integration)
+**Verify:** `ctest -L unit` passes progress/spinner tests with scripted tick messages; `ctest -L integration` runs the `settings_screen` example in a real Chakai program on a real tty.
+**Requires:** Chakai >= v0.2.0 (tick commands), Irodori >= v0.2.0.
+
+### M3 — Polish (release: v0.4.0)
+**Goal:** widgets hand off focus cleanly and are covered by goldens and documentation.
+
+**Deliverables:**
+- [ ] Focus handoff helpers (or region reporting for apps/Toi to register in Ryouiki)
 - [ ] Golden snapshots per widget
 - [ ] Document keyboard map per widget
+
+**Verify:** `ctest -L unit` runs a golden snapshot for every widget; each widget's keyboard map is documented.
+**Requires:** Chakai >= v0.2.0, Irodori >= v0.2.0.
+
+---
+
+## Suggested start
+
+Guidance, not a requirement: build M0 (list + confirm) first; it is the smallest slice
+that exercises the whole update/view/golden pipeline. Do not add new widgets until the
+M2 exit is green.
 
 ---
 
 ## Success metrics
 
-1. Settings example imports only Ishidatami + Chakai + Irodori (+ Kuchi at `main`).
+1. Settings example imports only Ishidatami + Chakai + Irodori (no direct Kuchi, Todomari or Ryouiki use).
 2. All five widgets keyboard-usable without mouse.
 3. Render goldens pass on CI.
 4. New widget proposals rejected until M2 exit is green.
