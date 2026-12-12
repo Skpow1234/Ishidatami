@@ -108,6 +108,6 @@ Not decided yet; flagged here, not resolved:
    is open (see `tech-stack.md`); the main public header that carries the
    `ISHIDATAMI_VERSION_*` macros is therefore not fixed.
 5. **Output type.** `view` in the sketch writes to `void *out_buf`; the concrete type
-   (Irodori buffer, string builder) and whether `view` returns a string are undecided.
+   (Irodori buffer, string builder) and whether `view` returns a string are undecided. Note: Kuchi v0.1.0 presents an ANSI string, so a string result is the likely fit.
 6. **Mouse.** Optional per the widget contract; not part of the MVP contract.
 7. **Error return style** for fallible calls (e.g. input buffer full).
