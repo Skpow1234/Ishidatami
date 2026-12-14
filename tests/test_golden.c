@@ -1,10 +1,13 @@
 /*
  * Golden view output: a scripted message sequence goes through chakai_fake into the widget's
  * update, then the widget view is compared with a literal string, at Irodori COLOR_NONE and at
- * styled levels. Includes the pick-an-item-then-confirm composition the demo uses.
+ * styled levels. Includes the pick-an-item-then-confirm composition the demo uses (M0) and the
+ * input + viewport scripts and composition (M1).
  */
 #include <ishidatami/confirm.h>
+#include <ishidatami/input.h>
 #include <ishidatami/list.h>
+#include <ishidatami/viewport.h>
 
 #include "ishidatami_test.h"
 
@@ -142,6 +145,109 @@ TEST(resize_messages_do_not_disturb_widgets)
     IT_CHECK_STR(after, before);
 }
 
+static int input_adapter(void *w, const ChakaiMsg *m)
+{
+    return (int)ishidatami_input_update((IshidatamiInput *)w, m);
+}
+
+static int viewport_adapter(void *w, const ChakaiMsg *m)
+{
+    return (int)ishidatami_viewport_update((IshidatamiViewport *)w, m);
+}
+
+TEST(input_script_golden_with_a_multibyte_character)
+{
+    IshidatamiInput in;
+    CfDriver d;
+    char buf[32];
+    char out[512];
+
+    ishidatami_input_init(&in, buf, sizeof buf);
+    cf_driver_init(&d, input_adapter, &in);
+    IT_CHECK(cf_script(&d, "h U+E9 l l o left left") >= 0); /* "h\xC3\xA9llo", caret on the second l */
+    IT_CHECK_STR(buf, "h\xC3\xA9" "llo");
+    IT_CHECK(ishidatami_input_view(&in, 1, 2, 8, 1, IRODORI_COLOR_16, out, sizeof out) > 0);
+    IT_CHECK_STR(out, ESC "[3;2Hh\xC3\xA9" "l" ESC "[7;36ml" ESC "[0mo   " ESC "[3;5H");
+    IT_CHECK(ishidatami_input_view(&in, 1, 2, 8, 1, IRODORI_COLOR_NONE, out, sizeof out) > 0);
+    IT_CHECK_STR(out, ESC "[3;2Hh\xC3\xA9" "llo   " ESC "[3;5H");
+}
+
+TEST(viewport_script_golden)
+{
+    IshidatamiViewport v;
+    CfDriver d;
+    char out[512];
+
+    ishidatami_viewport_init(&v, "alpha\nbravo\ncharlie\ndelta\necho\nfoxtrot");
+    ishidatami_viewport_set_size(&v, 7, 3);
+    cf_driver_init(&d, viewport_adapter, &v);
+    IT_CHECK(cf_script(&d, "j j j j k") >= 0); /* 1, 2, 3, stays at the bottom, back to 2 */
+    IT_CHECK_EQ(v.top, 2);
+    IT_CHECK_EQ(cf_count_event(&d, ISHIDATAMI_VIEWPORT_SCROLLED), 4);
+    IT_CHECK(ishidatami_viewport_view(&v, 0, 0, 7, 3, IRODORI_COLOR_NONE, out, sizeof out) > 0);
+    IT_CHECK_STR(out, ESC "[1;1Hcharlie" ESC "[2;1Hdelta  " ESC "[3;1Hecho   ");
+    ishidatami_viewport_set_size(&v, 4, 3); /* narrower than "charlie": sideways scrolling is possible */
+    cf_script(&d, "l");
+    IT_CHECK_EQ(v.left, 3); /* clamped: the widest line (7 columns) ends at the right edge */
+    IT_CHECK(ishidatami_viewport_view(&v, 0, 0, 4, 3, IRODORI_COLOR_NONE, out, sizeof out) > 0);
+    IT_CHECK_STR(out, ESC "[1;1Hrlie" ESC "[2;1Hta  " ESC "[3;1Ho   ");
+}
+
+TEST(input_and_viewport_compose_one_frame_with_the_caret_last)
+{
+    IshidatamiInput in;
+    IshidatamiViewport v;
+    CfDriver di;
+    CfDriver dv;
+    char buf[16];
+    char frame[1024];
+    char part[512];
+    size_t len;
+
+    ishidatami_input_init(&in, buf, sizeof buf);
+    cf_driver_init(&di, input_adapter, &in);
+    cf_script(&di, "h i");
+    ishidatami_viewport_init(&v, "a\nb\nc");
+    ishidatami_viewport_set_size(&v, 10, 2);
+    cf_driver_init(&dv, viewport_adapter, &v);
+    cf_script(&dv, "end");
+
+    IT_CHECK(ishidatami_viewport_view(&v, 0, 2, 10, 2, IRODORI_COLOR_NONE, part, sizeof part) > 0);
+    len = strlen(part);
+    memcpy(frame, part, len);
+    IT_CHECK(ishidatami_input_view(&in, 0, 0, 10, 1, IRODORI_COLOR_NONE, part, sizeof part) > 0);
+    memcpy(frame + len, part, strlen(part) + 1);
+    IT_CHECK_STR(frame, ESC "[3;1Hb         " ESC "[4;1Hc         " ESC "[1;1Hhi        " ESC "[1;3H");
+}
+
+TEST(resize_and_tick_messages_do_not_disturb_input_or_viewport)
+{
+    IshidatamiInput in;
+    IshidatamiViewport v;
+    CfDriver di;
+    CfDriver dv;
+    char buf[16];
+    char before[512];
+    char after[512];
+
+    ishidatami_input_init(&in, buf, sizeof buf);
+    cf_driver_init(&di, input_adapter, &in);
+    cf_script(&di, "x y");
+    ishidatami_viewport_init(&v, "a\nb\nc");
+    cf_driver_init(&dv, viewport_adapter, &v);
+    cf_script(&dv, "j");
+    ishidatami_input_view(&in, 0, 0, 6, 1, IRODORI_COLOR_16, before, sizeof before);
+    cf_script(&di, "resize:132x50 tick:1 tick:2");
+    IT_CHECK_EQ(cf_count_event(&di, ISHIDATAMI_INPUT_NONE), 3);
+    ishidatami_input_view(&in, 0, 0, 6, 1, IRODORI_COLOR_16, after, sizeof after);
+    IT_CHECK_STR(after, before);
+    ishidatami_viewport_view(&v, 0, 0, 6, 2, IRODORI_COLOR_16, before, sizeof before);
+    cf_script(&dv, "resize:10x10 tick:9");
+    IT_CHECK_EQ(cf_count_event(&dv, ISHIDATAMI_VIEWPORT_NONE), 2);
+    ishidatami_viewport_view(&v, 0, 0, 6, 2, IRODORI_COLOR_16, after, sizeof after);
+    IT_CHECK_STR(after, before);
+}
+
 int main(int argc, char **argv)
 {
     static const it_case cases[] = {
@@ -152,6 +258,10 @@ int main(int argc, char **argv)
         IT_CASE(pick_an_item_then_confirm_composes_one_frame),
         IT_CASE(regions_of_one_frame_do_not_overlap),
         IT_CASE(resize_messages_do_not_disturb_widgets),
+        IT_CASE(input_script_golden_with_a_multibyte_character),
+        IT_CASE(viewport_script_golden),
+        IT_CASE(input_and_viewport_compose_one_frame_with_the_caret_last),
+        IT_CASE(resize_and_tick_messages_do_not_disturb_input_or_viewport),
     };
     return it_main("test_golden", cases, sizeof cases / sizeof cases[0], argc, argv);
 }

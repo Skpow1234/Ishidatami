@@ -30,6 +30,16 @@ ChakaiMsg cf_char(uint32_t codepoint, unsigned mods)
     return m;
 }
 
+ChakaiMsg cf_tick(int id)
+{
+    ChakaiMsg m;
+
+    memset(&m, 0, sizeof m);
+    m.type = CHAKAI_MSG_TICK;
+    m.id = id;
+    return m;
+}
+
 ChakaiMsg cf_resize(int cols, int rows)
 {
     ChakaiMsg m;
@@ -61,6 +71,7 @@ static const struct {
     {"right", KUCHI_KEY_RIGHT},   {"tab", KUCHI_KEY_TAB},     {"enter", KUCHI_KEY_ENTER},
     {"esc", KUCHI_KEY_ESC},       {"home", KUCHI_KEY_HOME},   {"end", KUCHI_KEY_END},
     {"pgup", KUCHI_KEY_PAGE_UP},  {"pgdn", KUCHI_KEY_PAGE_DOWN}, {"bs", KUCHI_KEY_BACKSPACE},
+    {"del", KUCHI_KEY_DELETE},    {"f5", KUCHI_KEY_F5},
 };
 
 static int parse_token(const char *tok, ChakaiMsg *out)
@@ -78,6 +89,13 @@ static int parse_token(const char *tok, ChakaiMsg *out)
         *out = cf_resize(cols, rows);
         return 1;
     }
+    if (strncmp(tok, "tick:", 5) == 0) {
+        if (sscanf(tok + 5, "%d%c", &cols, &tail) != 1) {
+            return 0;
+        }
+        *out = cf_tick(cols);
+        return 1;
+    }
     for (;;) {
         if (strncmp(tok, "ctrl+", 5) == 0) {
             mods |= KUCHI_MOD_CTRL;
@@ -91,6 +109,16 @@ static int parse_token(const char *tok, ChakaiMsg *out)
         } else {
             break;
         }
+    }
+    if (strncmp(tok, "U+", 2) == 0) { /* a Unicode scalar value, e.g. U+00E9 or U+65E5 */
+        char *end = NULL;
+        unsigned long cp = strtoul(tok + 2, &end, 16);
+
+        if (tok[2] == '\0' || *end != '\0' || cp > 0x10FFFFUL) {
+            return 0;
+        }
+        *out = cf_char((uint32_t)cp, mods);
+        return 1;
     }
     if (strcmp(tok, "space") == 0) {
         *out = cf_char(' ', mods);

@@ -3,7 +3,7 @@
 **石畳** — *stone pavement / paving stones*  
 Retained widget library for the Chakai Stack. C17 static library.
 
-Requires: Chakai >= v0.1.0, Irodori >= v0.1.0 (progress/spinner: Chakai >= v0.2.0). See [docs/relations.md](docs/relations.md#requires).
+Requires: Chakai >= v0.2.0 (list and confirm alone: >= v0.1.0), Irodori >= v0.1.0. See [docs/relations.md](docs/relations.md#requires).
 
 ## Documentation
 

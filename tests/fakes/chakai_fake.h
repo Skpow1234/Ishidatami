@@ -8,10 +8,12 @@
  * compare the captured string with a golden.
  *
  * Script syntax (space-separated tokens):
- *   up down left right tab enter esc home end pgup pgdn bs space   named keys
+ *   up down left right tab enter esc home end pgup pgdn bs del f5 space   named keys
  *   <one character>                                                a character key, e.g. j or Y
  *   ctrl+<token> alt+<token> shift+<token>                         modifiers, e.g. ctrl+c shift+tab
+ *   U+00E9 U+65E5                                                  a character by Unicode scalar value (hex)
  *   resize:80x24                                                   a resize message
+ *   tick:7                                                         a tick message with id 7 (Chakai >= v0.2.0)
  */
 #ifndef ISHIDATAMI_TEST_CHAKAI_FAKE_H
 #define ISHIDATAMI_TEST_CHAKAI_FAKE_H
@@ -40,6 +42,7 @@ void cf_driver_init(CfDriver *d, cf_update_fn update, void *widget);
 ChakaiMsg cf_key(KuchiKey key, unsigned mods);
 ChakaiMsg cf_char(uint32_t codepoint, unsigned mods);
 ChakaiMsg cf_resize(int cols, int rows);
+ChakaiMsg cf_tick(int id);
 
 /* Feed one message; returns the widget's event (also stored in d->last). */
 int cf_feed(CfDriver *d, const ChakaiMsg *msg);

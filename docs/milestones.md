@@ -5,7 +5,7 @@
 | Milestone | Release tag | Requires (upstream) |
 |-----------|-------------|---------------------|
 | M0 — List + Confirm | v0.1.0 | Chakai >= v0.1.0, Irodori >= v0.1.0 |
-| M1 — Input + Viewport | v0.2.0 | Chakai >= v0.1.0, Irodori >= v0.2.0 (truncate) |
+| M1 — Input + Viewport | v0.2.0 | Chakai >= v0.2.0, Irodori >= v0.1.0 (truncate swap: Irodori >= v0.2.0, deferred) |
 | M2 — Progress / spinner | v0.3.0 | Chakai >= v0.2.0 (tick commands), Irodori >= v0.2.0 |
 | M3 — Polish | v0.4.0 | Chakai >= v0.2.0, Irodori >= v0.2.0 |
 
@@ -24,7 +24,7 @@ See [relations.md](relations.md#requires) for the authoritative dependency table
 
 **Scope notes (honest status):**
 - Verified on Linux (gcc 14, Podman: Debug, Release, ASan + UBSan, repeated pty runs). Not run on native Windows / MSVC, and the demo has only been driven through a pseudo-terminal, not a real terminal emulator.
-- Clipping uses the widgets' own width-correct clip over `irodori_width` (Irodori v0.1.0 has no truncate); see [contract.md](contract.md#decisions-made-in-m0). The "Clip + Irodori truncate verified" item stays in M1.
+- Clipping uses the widgets' own width-correct clip over `irodori_width` (Irodori v0.1.0 has no truncate); see [contract.md](contract.md#decisions-made-in-m0). The "Clip + Irodori truncate verified" item moved to M1.
 - No region-reporting hook and no focus-handoff helpers yet (M3); `focused` is a plain field.
 **Requires:** Chakai >= v0.1.0, Irodori >= v0.1.0.
 
@@ -32,12 +32,19 @@ See [relations.md](relations.md#requires) for the authoritative dependency table
 **Goal:** text entry and scrolling work and are clipped correctly.
 
 **Deliverables:**
-- [ ] Single-line input (UTF-8 basic)
-- [ ] Viewport scroll
-- [ ] Clip + Irodori truncate verified
+- [x] Single-line input (UTF-8 basic) - caret by character cluster (combining marks stay with their base), Left/Right/Home/End/Backspace/Delete, Ctrl+A/E/U/K/W, Enter / Esc events, bounded caller buffer, `max_chars`, placeholder, horizontal scroll; 23 + 19 unit cases (update, view)
+- [x] Viewport scroll - vertical and horizontal scrolling of borrowed multi-line text (Up/Down/PageUp/PageDown/Home/End, vim keys, Left/Right), `set_text` / `set_size` / `scroll_to`; 20 + 20 unit cases (update, view)
+- [ ] Clip + Irodori truncate verified - the **clip** is verified (9 `test_clip` cases plus the multibyte goldens in every view suite: exact column counts at every width and scroll offset, no split characters, accents stay with their base, identical sanitizing in list / input / viewport). The **Irodori truncate** half is NOT done: Irodori v0.2.0 (truncate / pad) is not tagged yet, so the widgets keep their own clip over `irodori_width`. Tick this item when `IRODORI_TAG` moves to v0.2.0 and the local clip is swapped for (or checked against) `irodori_truncate` / `irodori_pad`
+- [x] Example: type notes into an input, read them in a viewport (`examples/notes_screen.c`, a real Chakai program; 5 pty scenarios in `ctest -L integration`) - added beyond the original deliverables; M1 has no Exit criterion
 
-**Verify:** `ctest -L unit` passes input, viewport and clip/truncate golden tests (including a multibyte case).
-**Requires:** Chakai >= v0.1.0, Irodori >= v0.2.0 (width-correct truncate; see Open items in [contract.md](contract.md#open-items)).
+**Verify:** `ctest -L unit` passes input, viewport and clip golden tests (including multibyte cases).
+
+**Scope notes (honest status):**
+- Verified on Linux (gcc 15, Podman: Debug with `-Werror`, Release, ASan + UBSan, `ctest -L integration` repeated 15 times per build, Chakai v0.2.0 fetched by tag from a clean build directory). Not run on native Windows / MSVC (the code is written for C17 and MSVC `/W4`, but it has not been compiled there), and the demos have only been driven through a pseudo-terminal, not a real terminal emulator (so the caret / terminal-cursor behaviour is untested on real terminals).
+- Built and tested against Chakai v0.2.0 and Irodori v0.1.0. M1 uses from Chakai v0.2.0 only `ChakaiMsg` (with the new `id` / tick type, which the widgets ignore) and `chakai_view_color_level` (the demos); no tick command is used before M2.
+- The "Irodori truncate" decision is deferred, not made: see [contract.md](contract.md#open-items). Because of it this milestone is **not** fully done, and `Requires` below keeps Irodori at v0.1.0.
+- Still not in M1 (later milestones): password masking, selection / clipboard, word-wise Ctrl+Left/Right, text wrapping and a scrollbar in the viewport, tab expansion, region reporting and focus handoff helpers (M3).
+**Requires:** Chakai >= v0.2.0, Irodori >= v0.1.0 (a width-correct truncate from Irodori >= v0.2.0 is optional; see Open items in [contract.md](contract.md#open-items)).
 
 ### M2 — Progress / spinner (release: v0.3.0)
 **Goal:** progress and spinner animate on ticks and all five widgets compose in one screen.

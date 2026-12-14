@@ -1,6 +1,6 @@
 # Unit tests (label "unit"): the real widgets and real Irodori, driven by tests/fakes/chakai_fake.c
 # (a scripted stand-in for Chakai's loop; message types come from the real Chakai headers).
-# Integration test (label "integration", Linux): the settings_screen demo inside a pty.
+# Integration tests (label "integration", Linux): the settings_screen and notes_screen demos inside a pty.
 
 # Registers every TEST(name) of tests/<suite>.c as its own CTest test "<suite>.<name>".
 function(ishidatami_add_unit_test suite)
@@ -30,20 +30,34 @@ ishidatami_add_unit_test(test_list_update)
 ishidatami_add_unit_test(test_list_view)
 ishidatami_add_unit_test(test_confirm_update)
 ishidatami_add_unit_test(test_confirm_view)
+ishidatami_add_unit_test(test_input_update)
+ishidatami_add_unit_test(test_input_view)
+ishidatami_add_unit_test(test_viewport_update)
+ishidatami_add_unit_test(test_viewport_view)
+ishidatami_add_unit_test(test_clip)
 ishidatami_add_unit_test(test_golden)
 
-# POSIX pseudo-terminal integration test. Linux only; there is no automated Windows console test.
+# POSIX pseudo-terminal integration tests. Linux only; there is no automated Windows console test.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND TARGET settings_screen)
-  add_executable(test_settings_pty test_settings_pty.c)
-  ishidatami_configure_target(test_settings_pty)
   find_library(ISHIDATAMI_UTIL_LIBRARY util) # openpty(): separate libutil on glibc < 2.34
-  if(ISHIDATAMI_UTIL_LIBRARY)
-    target_link_libraries(test_settings_pty PRIVATE ${ISHIDATAMI_UTIL_LIBRARY})
-  endif()
-  add_dependencies(test_settings_pty settings_screen)
-  foreach(_scenario pick_yes pick_no quit_esc quit_ctrl_c not_a_tty)
-    add_test(NAME test_settings_pty.${_scenario}
-             COMMAND test_settings_pty $<TARGET_FILE:settings_screen> ${_scenario})
-    set_tests_properties(test_settings_pty.${_scenario} PROPERTIES LABELS integration TIMEOUT 60)
-  endforeach()
+
+  # ishidatami_add_pty_test(<test target> <demo target> <scenario>...)
+  function(ishidatami_add_pty_test test demo)
+    add_executable(${test} ${test}.c pty_harness.h)
+    ishidatami_configure_target(${test})
+    if(ISHIDATAMI_UTIL_LIBRARY)
+      target_link_libraries(${test} PRIVATE ${ISHIDATAMI_UTIL_LIBRARY})
+    endif()
+    add_dependencies(${test} ${demo})
+    foreach(_scenario IN LISTS ARGN)
+      add_test(NAME ${test}.${_scenario}
+               COMMAND ${test} $<TARGET_FILE:${demo}> ${_scenario})
+      set_tests_properties(${test}.${_scenario} PROPERTIES LABELS integration TIMEOUT 60)
+    endforeach()
+  endfunction()
+
+  ishidatami_add_pty_test(test_settings_pty settings_screen
+    pick_yes pick_no quit_esc quit_ctrl_c not_a_tty)
+  ishidatami_add_pty_test(test_notes_pty notes_screen
+    utf8_note edit_keys scroll_notes quit_ctrl_c not_a_tty)
 endif()

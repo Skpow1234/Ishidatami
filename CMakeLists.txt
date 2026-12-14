@@ -66,7 +66,9 @@ endfunction()
 # --- library ------------------------------------------------------------------------------
 add_library(ishidatami STATIC
   src/list.c
-  src/confirm.c)
+  src/confirm.c
+  src/input.c
+  src/viewport.c)
 add_library(Ishidatami::ishidatami ALIAS ishidatami)
 target_include_directories(ishidatami
   PUBLIC
@@ -92,6 +94,10 @@ if(ISHIDATAMI_BUILD_EXAMPLES)
   add_executable(settings_screen examples/settings_screen.c)
   target_link_libraries(settings_screen PRIVATE ishidatami)
   ishidatami_configure_target(settings_screen)
+
+  add_executable(notes_screen examples/notes_screen.c)
+  target_link_libraries(notes_screen PRIVATE ishidatami)
+  ishidatami_configure_target(notes_screen)
 endif()
 
 # --- tests --------------------------------------------------------------------------------

@@ -128,9 +128,8 @@ static void put_line(ChakaiView *out, int row, int cols, const char *text)
 static void app_view(const void *model, ChakaiView *out)
 {
     const App *app = (const App *)model;
-    /* Chakai v0.1.0 does not hand the Kuchi colour level to view: 16 colours (attributes plus
-     * ANSI indexed colours) work everywhere, and NO_COLOR switches styling off. */
-    irodori_color_level level = getenv("NO_COLOR") != NULL ? IRODORI_COLOR_NONE : IRODORI_COLOR_16;
+    /* Chakai (>= v0.2.0) maps the terminal's capability level (NO_COLOR, TERM, COLORTERM) to Irodori's. */
+    irodori_color_level level = chakai_view_color_level(out);
     int cols = 0;
     int rows = 0;
     int list_w;
