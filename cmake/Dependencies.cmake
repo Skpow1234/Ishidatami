@@ -17,7 +17,7 @@ FetchContent_Declare(irodori
   GIT_TAG        ${IRODORI_TAG})
 FetchContent_MakeAvailable(irodori) # provides Irodori::irodori
 
-set(CHAKAI_TAG "v0.1.0" CACHE STRING "Chakai git tag to fetch (use a vX.Y.Z tag once released)")
+set(CHAKAI_TAG "v0.2.0" CACHE STRING "Chakai git tag to fetch (use a vX.Y.Z tag once released)")
 FetchContent_Declare(chakai
   GIT_REPOSITORY https://github.com/Skpow1234/Chakai.git
   GIT_TAG        ${CHAKAI_TAG})
