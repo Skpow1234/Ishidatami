@@ -50,13 +50,17 @@ See [relations.md](relations.md#requires) for the authoritative dependency table
 **Goal:** progress and spinner animate on ticks and all five widgets compose in one screen.
 
 **Deliverables:**
-- [ ] Determinate bar
-- [ ] Spinner frames on Chakai tick
-- [ ] Settings screen using all five
+- [x] Determinate bar - integer `value` / `total`, rounding down (100% only when complete), ASCII and BLOCKS (1/8-cell) glyph sets, label, percent text, styles, narrow-region layout priority; 9 + 18 unit cases (state, view)
+- [x] Spinner frames on Chakai tick - one tick id, `start` / `update` / `tick_cmd` / `stop` protocol over Chakai's one-shot ticks, ASCII / Braille / custom frames, idle text, no tick leak; 14 + 11 unit cases (update, view) with scripted `tick:<id>` messages
+- [x] Settings screen using all five - `examples/settings_all.c`: list + input + viewport + progress + spinner + confirm (the spinner is the indeterminate half of the fifth widget, see [contract.md](contract.md#decisions-made-in-m2)); 10 unit cases composing the widgets (`test_compose`) and 14 pty scenarios in `ctest -L integration`
 
-**Exit:** settings-style UI with **zero** raw VT in app code.
+**Exit:** settings-style UI with **zero** raw VT in app code. Met: `examples/settings_all.c` contains no escape spelling (`\x1b`, `\033`, `\e`, `\u001b`, `\x9b`, a literal ESC byte), checked by `tests/check_no_raw_vt.cmake` (CTest `example_settings_all.no_raw_vt`; the check itself is tested with 8 sample spellings). It is a source check: it does not look at what the program prints.
 
-**Verify:** `ctest -L unit` passes progress/spinner tests with scripted tick messages; `ctest -L integration` runs the `settings_screen` example in a real Chakai program on a real tty.
+**Verify:** `ctest -L unit` passes progress/spinner tests with scripted tick messages; `ctest -L integration` runs the `settings_all` example in a real Chakai program on a pseudo-terminal (spinner animates, progress advances, quit paths, terminal restored, nothing printed after quitting).
+
+**Scope notes (honest status):**
+- Verified on Linux (gcc 15, Podman: Debug with `-Werror`, Release with `-Werror`, ASan + UBSan; 287 unit + 24 integration = 311 cases each, `ctest -L integration` repeated 15 times per build; Chakai v0.2.0 and Irodori v0.2.0 fetched by tag). Hand-made mutations of the spinner (ignore the id, ignore `running`, tick while stopped) fail the unit tests. Not run on native Windows / MSVC, and the demo has only been driven through a pseudo-terminal, not a real terminal emulator; the look of the Braille / block glyphs in real fonts and the timing precision of ticks were not checked.
+- Not built: an indeterminate progress bar (the spinner covers it), repeating / drift-free ticks (Chakai has one-shot ticks only), see contract Open items 13-15. Region reporting and focus handoff helpers stay in M3.
 **Requires:** Chakai >= v0.2.0 (tick commands), Irodori >= v0.2.0.
 
 ### M3 — Polish (release: v0.4.0)

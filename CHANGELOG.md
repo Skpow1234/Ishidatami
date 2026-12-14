@@ -6,6 +6,47 @@ All notable changes to this project are documented here, in the style of
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+M2 (progress / spinner). `project(VERSION)` and `ISHIDATAMI_VERSION_*` are 0.3.0. Dependencies are
+unchanged (Chakai v0.2.0, Irodori v0.2.0); the spinner uses Chakai's tick commands for the first time.
+
+- Progress widget (`ishidatami/progress.h`, `src/progress.c`): determinate bar, integer `value` out of
+  `total` (no floats), rounding always down, so 100% is shown only when `value == total`. ASCII
+  (`#` / `-`) and BLOCKS (U+2588 with 1/8-cell steps, U+2591) glyph sets, optional label (with a fixed
+  `label_width` so bars line up) and percent text, four styles. `ishidatami_progress_init` /
+  `_set_value` (clamps) / `_set_total` / `_percent` / `_view`. No `update`: a progress takes no
+  messages; the app sets the value.
+- Spinner widget (`ishidatami/spinner.h`, `src/spinner.c`): indeterminate, driven by one Chakai tick id.
+  `ishidatami_spinner_init` / `_set_frames` (ASCII `| / - \`, DOTS Braille) / `_set_custom_frames` /
+  `_frame_count` / `_start` / `_stop` / `_update` / `_tick_cmd` / `_view`. `update` advances only on a
+  tick with its own id while running and returns `ADVANCED`; the app then asks `tick_cmd` for the next
+  one (one-shot ticks, so it is re-armed after every frame). A stopped spinner asks for nothing, so no
+  tick can leak; `stop` also hands out the cancel command. Idle text shown while stopped.
+- Example `examples/settings_all.c`: list + input + viewport + progress + spinner + confirm in one real
+  Chakai program (edit a name, read notes, apply: the progress bar fills on a tick while the spinner
+  turns on another) with **zero** raw VT in app code. `settings_screen` and `notes_screen` are unchanged.
+- Zero-VT check: `tests/check_no_raw_vt.cmake` fails when a source file spells an escape (`\x1b`, `\033`,
+  `\e`, `\u001b`, `\x9b`, or a literal ESC byte); it runs on `settings_all.c` as the CTest case
+  `example_settings_all.no_raw_vt` and is itself tested with 8 sample files that must be detected.
+- Tests: 71 new unit cases (287 in total): `test_progress_state` (9), `test_progress_view` (18: clamping,
+  rounding at 0 / 50 / 100 %, every width 1..N checked with `irodori_width`, percent label, styles per
+  colour level, ASCII and BLOCKS goldens), `test_spinner_update` (14: advance on its own id, other ids
+  and keys ignored, stop, no new tick while stopped, wrap-around, a model of Chakai's pending-tick table
+  to show nothing leaks), `test_spinner_view` (11), `test_compose` (10: the five widgets in one
+  broadcast loop, focus handoff, rectangles that stay inside their regions), plus 9 CMake script tests of
+  the zero-VT check. 14 new pty scenarios (24 integration cases in total, `test_settings_all_pty`):
+  apply yes / no, progress advances, spinner animates and wraps, quiet after Done, edit and cancel,
+  read notes, quit with Esc / `q` / Ctrl+C (also while applying: nothing is printed after the summary),
+  terminal restore, not a tty. `chakai_fake` is unchanged; new helper `tests/view_check.h`.
+- Verified on Linux (gcc 15, Podman): Debug with `-Werror`, Release with `-Werror` and ASan + UBSan, all
+  311 cases each, the integration cases repeated 15 times per build; a few hand-made mutations of the
+  spinner (ignore the id, ignore `running`, tick while stopped) were caught by the unit tests. NOT
+  verified: native Windows / MSVC (CI only), a real terminal emulator (only a pty), how a given font
+  draws the Braille / block glyphs (widths are Irodori's tables).
+- Docs: contract (headers, API stability, new "Decisions (made in M2)", Compatibility, Open items 13-15),
+  relations, milestones (M2 ticked with an honest note), architecture, development, README.
+
 ## [0.2.1] - 2026-12-14
 
 Adopts Irodori v0.2.0. Version decision: a patch tag, not v0.3.0 (the contract ties minors to

@@ -4,7 +4,7 @@
 
 | Dependency | Kind | Min version | Linked in | Used for |
 |------------|------|-------------|-----------|----------|
-| Chakai | hard | v0.2.0 (M1) | core | Message types (`ChakaiMsg`: key, resize, tick) the widgets' `update` accepts; the colour-level mapping (`chakai_view_color_level`) the demos use; tick host (progress/spinner, M2, uses the tick commands). M0 (list, confirm) only needs v0.1.0; M1 (input, viewport) is built and tested against v0.2.0, see [milestones.md](milestones.md) |
+| Chakai | hard | v0.2.0 (M1) | core | Message types (`ChakaiMsg`: key, resize, tick) the widgets' `update` accepts; the colour-level mapping (`chakai_view_color_level`) the demos use; tick host: the spinner (M2, v0.3.0) includes `chakai/chakai.h` and uses `chakai_cmd_tick` / `chakai_cmd_tick_cancel` / `chakai_cmd_none` (one-shot ticks, at most 32 pending, the message carries the tick id). The progress bar uses nothing from Chakai. M0 (list, confirm) only needs v0.1.0; M1 (input, viewport) and M2 are built and tested against v0.2.0, see [milestones.md](milestones.md) |
 | Irodori | hard | v0.2.0 (since Ishidatami v0.2.1) | core | All painting: styling `irodori_render` (which degrades colours per level), width `irodori_width`, and the width-correct cut of every row (`irodori_truncate` / `irodori_fit` / `irodori_pad`, with the optional ellipsis). Ishidatami v0.1.0 and v0.2.0 were built against Irodori v0.1.0 and clipped with their own code; see [contract.md](contract.md#decisions-made-in-v021) |
 
 Requires: Chakai >= v0.2.0 (list and confirm alone: >= v0.1.0), Irodori >= v0.2.0.
@@ -25,7 +25,8 @@ Ishidatami does **not** link Todomari or Ryouiki. Integration with them happens 
 through data that crosses the boundary:
 
 - **Messages:** Todomari-produced values (e.g. a smoothed progress value) arrive as
-  Chakai messages like any other input; Ishidatami does not know where they came from.
+  Chakai messages like any other input; Ishidatami does not know where they came from. The app
+  hands the number to `ishidatami_progress_set_value`.
 - **Region reporting:** widgets *report* the region they occupy so that an app or Toi can
   register it in Ryouiki. Ishidatami never calls Ryouiki. (How a widget reports its
   region is not yet decided, see Open items in [contract.md](contract.md#open-items).)

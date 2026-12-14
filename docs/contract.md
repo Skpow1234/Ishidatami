@@ -4,7 +4,8 @@ What Ishidatami promises to code that includes it. Derived from the layout and A
 sketch in [architecture.md](architecture.md); the additions and deviations made for
 v0.1.0 are listed under [Decisions (made in M0)](#decisions-made-in-m0), those for v0.2.0
 under [Decisions (made in M1)](#decisions-made-in-m1), those for v0.2.1 (Irodori v0.2.0) under
-[Decisions (made in v0.2.1)](#decisions-made-in-v021).
+[Decisions (made in v0.2.1)](#decisions-made-in-v021), and those for v0.3.0 under
+[Decisions (made in M2)](#decisions-made-in-m2).
 
 ## Public headers
 
@@ -15,7 +16,8 @@ under [Decisions (made in M1)](#decisions-made-in-m1), those for v0.2.1 (Irodori
 | `ishidatami/confirm.h` | Confirm widget: modal yes/no (`IshidatamiConfirm`, `ishidatami_confirm_init` / `_reset` / `_update` / `_view`) | experimental | v0.1.0 |
 | `ishidatami/input.h` | Input widget: single-line UTF-8 text in a caller buffer (`IshidatamiInput`, `ishidatami_input_init` / `_set_width` / `_set_text` / `_update` / `_view`) | experimental | v0.2.0 |
 | `ishidatami/viewport.h` | Viewport widget: scrollable multi-line text (`IshidatamiViewport`, `ishidatami_viewport_init` / `_set_text` / `_set_size` / `_scroll_to` / `_update` / `_view`) | experimental | v0.2.0 |
-| `ishidatami/progress.h` | Progress widget: determinate bar + indeterminate spinner (tick-driven) | experimental | planned (M2) |
+| `ishidatami/progress.h` | Progress widget: determinate bar (`IshidatamiProgress`, `ishidatami_progress_init` / `_set_value` / `_set_total` / `_percent` / `_view`); no `update` | experimental | v0.3.0 |
+| `ishidatami/spinner.h` | Spinner widget: indeterminate activity indicator driven by one Chakai tick id (`IshidatamiSpinner`, `ishidatami_spinner_init` / `_set_frames` / `_set_custom_frames` / `_frame_count` / `_start` / `_stop` / `_update` / `_tick_cmd` / `_view`). Includes `chakai/chakai.h` for `ChakaiMsg` / `ChakaiCmd` | experimental | v0.3.0 |
 
 Each widget follows the same `update` / `view` pattern as the list. Include the
 per-widget headers you use (plus `ishidatami.h` for the shared codes, which they include
@@ -54,7 +56,8 @@ installed.
 | Confirm (`ishidatami_confirm_*`, `IshidatamiConfirm`) | experimental | Same `update` / `view` pattern |
 | Input (`ishidatami_input_*`, `IshidatamiInput`) | experimental | M1; UTF-8 cluster rules, key map, the caret / terminal-cursor behaviour and buffer bounds may change |
 | Viewport (`ishidatami_viewport_*`, `IshidatamiViewport`) | experimental | M1; text is borrowed, no wrapping; the line / column model may change |
-| Progress / spinner | experimental | Planned (M2); needs Chakai tick (Chakai >= v0.2.0) |
+| Progress (`ishidatami_progress_*`, `IshidatamiProgress`) | experimental | M2; integer value / total, rounding down, layout priority and glyph sets may change |
+| Spinner (`ishidatami_spinner_*`, `IshidatamiSpinner`) | experimental | M2; needs Chakai tick (Chakai >= v0.2.0); the start / update / tick_cmd / stop protocol and frame sets may change |
 | Focus / blur helpers | experimental | M0 only has the `focused` field; handoff helpers are planned for M3 |
 | Region reporting | experimental | No hook in v0.1.0, see Open items |
 | Keyboard maps per widget | experimental | Listed under Decisions for M0 (list, confirm) and M1 (input, viewport); the consolidated documentation is an M3 item |
@@ -366,6 +369,125 @@ Made while adopting Irodori v0.2.0 (target tag v0.2.1); all stay `experimental`.
 
 ---
 
+## Decisions (made in M2)
+
+Made while implementing M2 (tag v0.3.0); all stay `experimental`. They follow the M0 design: retained
+struct, `view(state, x, y, w, h, level, dst, dst_sz)` into a caller buffer (absolute rows padded to
+`w`, size query, all-or-nothing, `ISHIDATAMI_ERR_ARG` / `_BUFFER` / `_STATE`), width-correct through
+Irodori v0.2.0, sanitized text, no hidden global state and no I/O. Everything under the M0 / M1 /
+v0.2.1 decisions applies unchanged.
+
+- **Two widgets, two headers.** `progress.h` (determinate bar) and `spinner.h` (indeterminate,
+  tick-driven). They share no state, and only the spinner needs Chakai (`ChakaiMsg`, `ChakaiCmd`, the tick
+  commands), so a program that only draws bars does not include Chakai's header through Ishidatami.
+  The old table row "progress.h: determinate bar + spinner" is split accordingly.
+- **What "all five widgets" means.** The five widget families of the architecture are list, confirm,
+  input, viewport and progress; the spinner is the indeterminate half of the fifth. `examples/settings_all.c`
+  uses all six types (list, input, viewport, progress, spinner, confirm). Progress and spinner take no
+  keys, so "keyboard-usable" (success metric 2) means the screen as a whole is operated from the
+  keyboard through the four interactive widgets.
+- **Progress: signatures.**
+
+  ```c
+  int  ishidatami_progress_init(IshidatamiProgress *p, int total);
+  int  ishidatami_progress_set_value(IshidatamiProgress *p, int value);
+  int  ishidatami_progress_set_total(IshidatamiProgress *p, int total);
+  int  ishidatami_progress_percent(const IshidatamiProgress *p);
+  int  ishidatami_progress_view(const IshidatamiProgress *p, int x, int y, int w, int h,
+                                irodori_color_level level, char *dst, size_t dst_sz);
+  ```
+
+  There is **no `update`**: a progress takes no messages and has no events, because the app is the
+  only one that knows how far its work is (typically in a handler of its own tick or of a worker's
+  message). The fields (`glyphs`, `show_percent`, `label`, `label_width`, four styles) are public and
+  set after `init`, like the list's.
+- **Progress: value / total integers, not fixed-point or float.** `value` out of `total`
+  (`1 .. ISHIDATAMI_PROGRESS_MAX_TOTAL` = 1,000,000,000, `value` kept in `0 .. total`). A fraction is
+  expressed by picking the total (1000 = per mille, 10000 = basis points), so no float API exists
+  and nothing depends on float rounding. All arithmetic is 64-bit. `set_value` clamps (negative to 0, above
+  the total to the total) and still returns `ISHIDATAMI_OK`; `set_total` clamps the value to the new total.
+  A hand-edited `value` outside the range is drawn clamped, not an error.
+- **Progress: rounding is down.** `percent = value * 100 / total`; the bar has `value * w / total`
+  whole cells (ASCII) or `value * w * 8 / total` eighths (BLOCKS). So the bar and the label never show
+  more than there is, and "100%" / a full bar mean `value == total` (99.9% reads 99%, not 100%). Rounding
+  to nearest was rejected because it would show 100% before the work is done.
+- **Progress: look.** ASCII (default): filled `#`, empty `-`, whole cells. BLOCKS: U+2588 filled,
+  U+258F .. U+2589 for 1/8 .. 7/8 of a cell, U+2591 empty (opt-in: it needs a font with block elements;
+  Irodori counts them as one column). Defaults: filled = ANSI green, empty = dim, label and percent plain.
+  At `IRODORI_COLOR_NONE` the glyphs and the percent text carry the information.
+- **Progress: row layout.** Row 0 is `label, space, bar, space, percent`, further rows are blank. The label
+  block is `label_width` columns (padded or cut, so several bars line up) or the label's own width when
+  that is 0; the percent text is `"%3d%%"` (4 columns, plus its space). The bar takes everything that
+  is left. In a region that is too narrow, columns are given out in this order: the bar's first column, the
+  percent text (dropped when it does not fit next to that column), then the label (cut to what remains,
+  dropped when fewer than 2 columns remain). The separating spaces are plain, unstyled segments.
+- **Progress: indeterminate mode is not built.** The spinner is the indeterminate indicator; a
+  moving-block bar would need its own tick bookkeeping, duplicating the spinner. Kept as an Open item.
+- **Spinner: signatures.**
+
+  ```c
+  int  ishidatami_spinner_init(IshidatamiSpinner *s, int tick_id, int interval_ms);
+  int  ishidatami_spinner_set_frames(IshidatamiSpinner *s, IshidatamiSpinnerFrames set);
+  int  ishidatami_spinner_set_custom_frames(IshidatamiSpinner *s, const char *const *frames, int count);
+  int  ishidatami_spinner_frame_count(const IshidatamiSpinner *s);
+  int  ishidatami_spinner_start(IshidatamiSpinner *s, ChakaiCmd *out_cmd);
+  int  ishidatami_spinner_stop(IshidatamiSpinner *s, ChakaiCmd *out_cmd);
+  IshidatamiSpinnerEvent ishidatami_spinner_update(IshidatamiSpinner *s, const ChakaiMsg *msg);
+  int  ishidatami_spinner_tick_cmd(const IshidatamiSpinner *s, ChakaiCmd *out_cmd);
+  int  ishidatami_spinner_view(const IshidatamiSpinner *s, int x, int y, int w, int h,
+                               irodori_color_level level, char *dst, size_t dst_sz);
+  ```
+
+  Events: `NONE`, `ADVANCED`. Defaults: ASCII frames, 80 ms (`ISHIDATAMI_SPINNER_DEFAULT_INTERVAL_MS`),
+  frame ANSI cyan, idle text dim.
+- **Spinner: how it asks for the next tick.** Chakai v0.2.0 ticks are one-shot (a tick command fires one
+  `CHAKAI_MSG_TICK` carrying its id, no timestamp; at most `CHAKAI_MAX_TICKS` = 32 are pending; arming
+  an id that is pending replaces it). `update` is pure with respect to commands (it cannot return one,
+  its return value is the event), so the protocol is: `start` returns the first tick command; each
+  `update` that returns `ADVANCED` is followed by `tick_cmd`, which returns the next one-shot tick of
+  `interval_ms`; `stop` returns the cancel command. `tick_cmd` is the *only* place a tick is
+  requested, and it answers "none" unless the spinner runs. The app should call it after `ADVANCED` only:
+  re-arming after unrelated messages would keep replacing the pending tick and postpone the animation.
+  The spinner owns one tick id, chosen by the app (`init`'s `tick_id`), and does not check that it is
+  unique in the app. The period is `interval_ms` plus the time to handle a frame (no drift correction;
+  ticks carry no timestamp).
+- **Spinner: no tick leak.** A running spinner holds one pending slot of the 32. A stopped spinner never
+  asks for a tick, so a tick that was already pending dies after one ignored delivery (`update` ignores
+  a tick while stopped) and `stop`'s cancel removes it sooner; a tick with another id is never consumed.
+  Unit tests model the pending table (arm / replace / fire / cancel) and check that it is empty one tick
+  after a stop, and the pty tests check that nothing is drawn after Done or after quitting.
+- **Spinner: frames.** ASCII `| / - \` (4), DOTS the Braille spinner U+280B U+2819 U+2839 U+2838 U+283C
+  U+2834 U+2826 U+2827 U+2807 U+280F (10), CUSTOM: up to `ISHIDATAMI_SPINNER_MAX_FRAMES` = 64 borrowed
+  strings (sanitized and clipped like any text; frames may differ in width, the frame area is as wide as
+  the widest). `frame` wraps around. Switching the set shows its first frame; `stop` keeps the frame
+  and `start` after a stop restarts at frame 0. A stopped spinner draws `idle` (default dim; NULL or
+  "" = blanks) in the frame area, so the label does not jump; `label` follows after one plain space.
+- **Setters mutate.** The M0 convention "update is the only function that mutates widget state" is
+  loosened for these two: `progress_set_*` and `spinner_start` / `_stop` / `_set_*` are the app's
+  explicit commands (the progress has no update at all). `view` and `tick_cmd` are still `const`.
+- **Example: `settings_all.c`, zero raw VT.** One screen with a list (what to do), an input (the name), a
+  viewport (the release notes), a progress bar, a spinner and a confirm ("Apply settings?"). Applying
+  starts the spinner (tick id 1, 80 ms) and a work tick (id 2, 150 ms, 10 steps: each advances the
+  progress by one; at the end the spinner is stopped and says "Done"). The app does not write an escape:
+  static text and the blank background go through a one-row viewport, everything else is a widget's
+  `view`, and the screen is appended with `chakai_view_append`. This is a CMake check, not a promise by
+  convention: `tests/check_no_raw_vt.cmake` rejects `\x1b`, `\033`, `\e`, `\u001b`, `\x9b` and a literal ESC
+  in the file (test `example_settings_all.no_raw_vt`, itself tested against 8 sample spellings). It
+  checks the spelling in the source, not what the program prints. The demo does not send
+  `ESC[2J` the way `settings_screen` does: it repaints every row with blank-viewport rows each frame.
+- **`settings_screen.c` is left as it was** (list + confirm); the five-widget screen is the new
+  example, so the M0 demo and its tests do not change.
+- **Version bump.** `project(VERSION)` and `ISHIDATAMI_VERSION_MINOR` are 0.3.0 in the same change as
+  the `[0.3.0]` changelog section; the tests do not hard-code the version (`test_version` compares with the
+  CMake definitions).
+- **Not verified.** Native Windows / MSVC (CI only; the unit tier includes the zero-VT script tests,
+  which only need `cmake -P`); a real terminal emulator (the pty tests parse nothing visual: they
+  look for exact byte sequences, for example frame `|` in cyan at row 17); the look of the Braille and
+  block glyphs in any font (widths are those of Irodori's tables); timing precision (the pty tests only
+  need ticks to arrive, they do not measure intervals).
+
+---
+
 ## Compatibility
 Mirrors the Requires table in [relations.md](relations.md#requires).
 
@@ -374,13 +496,14 @@ Mirrors the Requires table in [relations.md](relations.md#requires).
 | v0.1.0 (M0) | >= v0.1.0 | >= v0.1.0 |
 | v0.2.0 (M1) | >= v0.2.0 | >= v0.1.0 |
 | v0.2.1 | >= v0.2.0 | >= v0.2.0 (truncate / pad / fit, colour degrading) |
-| v0.3.0 (M2) | >= v0.2.0 (tick commands) | >= v0.2.0 |
+| v0.3.0 (M2) | >= v0.2.0 (tick commands; the spinner needs them, the progress does not) | >= v0.2.0 |
 | v0.4.0 (M3) | >= v0.2.0 | >= v0.2.0 |
 
 M0 was built and tested against Chakai v0.1.0 and Irodori v0.1.0 exactly. M1 (v0.2.0) was built and tested
 against Chakai v0.2.0 and Irodori v0.1.0 exactly (Kuchi v0.1.0 through Chakai). v0.2.1 is built and tested against
 Chakai v0.2.0 and Irodori v0.2.0 exactly (Kuchi v0.1.0 through Chakai); Chakai v0.2.0 itself declares Irodori
-v0.1.0, and Ishidatami's pin is the one used.
+v0.1.0, and Ishidatami's pin is the one used. v0.3.0 (M2) is built and tested against the same pins
+(Chakai v0.2.0, Irodori v0.2.0, Kuchi v0.1.0 through Chakai).
 
 Release notes: see [CHANGELOG.md](../CHANGELOG.md).
 
@@ -396,7 +519,9 @@ Not decided yet; flagged here, not resolved:
    register it in Ryouiki as a hit target), and its shape, is undecided.
 2. **Todomari-driven values.** Whether progress/spinner accepts an externally supplied
    value through a dedicated message/setter (for smoothed progress arriving as a Chakai
-   msg) is undecided. Spinner starts with plain tick frames.
+   msg) is undecided. M2 added only the plain setter `ishidatami_progress_set_value`: an app that
+   receives such a value in its own message handler passes it on; there is no widget-level message.
+   The spinner uses plain tick frames.
 3. **Colour level for `view`.** *Decided in M1, kept here for the remaining question.* Chakai
    v0.2.0 provides `chakai_view_color_level(out)` and the demos use it. The widgets still take
    an `irodori_color_level` argument rather than a `ChakaiView *`; whether a convenience
@@ -427,3 +552,12 @@ Not decided yet; flagged here, not resolved:
     a flag (it is `scroll_to(v, INT_MAX, ...)` after `set_text`), and an index of line starts to
     avoid the O(n) walk per frame for very large texts.
 12. **Mouse wheel / click** for input and viewport (item 6 covers mouse in general).
+13. **Indeterminate progress bar.** Not built in M2 (the spinner is the indeterminate indicator). A bar
+    whose block moves back and forth would need either its own tick id and the spinner's re-arm
+    protocol or a caller-set phase; undecided whether it is wanted.
+14. **Spinner timing.** Ticks are one-shot and carry no timestamp, so the period is the interval plus the
+    handling time and drifts; the app cannot ask for a fixed rate. If Chakai adds repeating ticks or a
+    timestamp, the spinner may switch to them. Also open: whether the spinner should help keep its tick id
+    unique in the app (it cannot see the app's other ids).
+15. **Progress extras.** Not in M2: a custom glyph set, a vertical bar, an ETA / rate text, a label other
+    than percent for the value, and an app-chosen percent format.

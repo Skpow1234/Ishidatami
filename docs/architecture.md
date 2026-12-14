@@ -2,8 +2,9 @@
 
 ## Layout
 
-Planned layout; entries marked `(M0)` exist in v0.1.0, `(M1)` in v0.2.0 (v0.2.1 changes
-only `internal.h`, the list / confirm headers and the tests), the rest arrive with the milestone in brackets.
+Layout; entries marked `(M0)` exist in v0.1.0, `(M1)` in v0.2.0 (v0.2.1 changes
+only `internal.h`, the list / confirm headers and the tests), `(M2)` in v0.3.0, the rest arrive with the
+milestone in brackets.
 
 ```text
 ishidatami/
@@ -13,7 +14,8 @@ ishidatami/
     confirm.h         (M0)
     input.h           (M1)  caller-buffer text entry
     viewport.h        (M1)  scrollable multi-line text
-    progress.h        (M2)
+    progress.h        (M2)  determinate bar, no update
+    spinner.h         (M2)  tick-driven, includes chakai/chakai.h
   src/
     list.c            (M0)
     confirm.c         (M0)
@@ -21,15 +23,19 @@ ishidatami/
     input.c           (M1)
     viewport.c        (M1)
     progress.c        (M2)
+    spinner.c         (M2)
   tests/
     fakes/
       chakai_fake.h   (M0)  scripted message driver (replaces Chakai's loop behavior only)
       chakai_fake.c   (M0)
     ishidatami_test.h (M0)  tiny assert helper
     pty_harness.h     (M1)  shared pseudo-terminal harness of the integration tests
-    test_*.c          (M0, M1)  unit cases; test_settings_pty.c and test_notes_pty.c are the integration tests
-  examples/settings_screen.c  (M0: list + confirm; the five-widget screen is M2)
+    view_check.h      (M2)  parses a view's "ESC[r;cH" rows for the progress / spinner / compose tests
+    check_no_raw_vt.cmake (M2)  fails when a file spells an escape; run on settings_all.c
+    test_*.c          (M0, M1, M2)  unit cases; test_settings_pty.c, test_notes_pty.c and test_settings_all_pty.c are the integration tests
+  examples/settings_screen.c  (M0: list + confirm)
   examples/notes_screen.c     (M1: input + viewport)
+  examples/settings_all.c     (M2: list + input + viewport + progress + spinner + confirm, no raw VT)
   cmake/
     Dependencies.cmake  (M0)
   .github/workflows/ci.yml (M0)
@@ -87,7 +93,10 @@ int ishidatami_list_view(const IshidatamiList *l, int x, int y, int w, int h,
                          irodori_color_level level, char *dst, size_t dst_sz);
 ```
 
-Same pattern for the other widgets (`confirm` exists in M0, `input` and `viewport` in M1).
+Same pattern for the other widgets (`confirm` exists in M0, `input` and `viewport` in M1, `progress`
+and `spinner` in M2). Two differences: the progress has no `update` (the app sets the value), and the
+spinner's `update` cannot return a command, so the app asks for the next tick with
+`ishidatami_spinner_tick_cmd` after an `ADVANCED` event (see [contract.md](contract.md#decisions-made-in-m2)).
 
 ---
 
@@ -99,7 +108,7 @@ Same pattern for the other widgets (`confirm` exists in M0, `input` and `viewpor
 4. **Focus is explicit** — do not steal keys when unfocused.
 5. **Composition over inheritance** — settings screen is plain C structs side by side.
 6. **Snapshot tests** — render output bit-rots fastest without goldens.
-7. **Spinner starts with simple tick frames** — smoothed values from Todomari, if an app uses them, arrive as Chakai messages (Ishidatami does not link Todomari).
+7. **Spinner starts with simple tick frames** (done in M2: ASCII, Braille or custom frames, one tick id, re-armed after every frame) — smoothed values from Todomari, if an app uses them, arrive as Chakai messages (Ishidatami does not link Todomari).
 
 ---
 

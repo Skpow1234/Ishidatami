@@ -5,6 +5,13 @@ Retained widget library for the Chakai Stack. C17 static library.
 
 Requires: Chakai >= v0.2.0 (list and confirm alone: >= v0.1.0), Irodori >= v0.2.0. See [docs/relations.md](docs/relations.md#requires).
 
+## Widgets (v0.3.0)
+
+`list`, `confirm`, `input`, `viewport`, `progress` (determinate bar) and `spinner` (drawn on Chakai ticks):
+retained structs with a pure `update` and a `view` that renders ANSI into a caller buffer.
+[`examples/settings_all.c`](examples/settings_all.c) puts them on one screen without a single raw
+escape sequence in the app code. Details and decisions: [docs/contract.md](docs/contract.md).
+
 ## Documentation
 
 All project documentation lives in [`docs/`](docs/).

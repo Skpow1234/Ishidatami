@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Ishidatami VERSION 0.2.1 LANGUAGES C)
+project(Ishidatami VERSION 0.3.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 
@@ -68,7 +68,9 @@ add_library(ishidatami STATIC
   src/list.c
   src/confirm.c
   src/input.c
-  src/viewport.c)
+  src/viewport.c
+  src/progress.c
+  src/spinner.c)
 add_library(Ishidatami::ishidatami ALIAS ishidatami)
 target_include_directories(ishidatami
   PUBLIC
@@ -98,6 +100,10 @@ if(ISHIDATAMI_BUILD_EXAMPLES)
   add_executable(notes_screen examples/notes_screen.c)
   target_link_libraries(notes_screen PRIVATE ishidatami)
   ishidatami_configure_target(notes_screen)
+
+  add_executable(settings_all examples/settings_all.c)
+  target_link_libraries(settings_all PRIVATE ishidatami)
+  ishidatami_configure_target(settings_all)
 endif()
 
 # --- tests --------------------------------------------------------------------------------
