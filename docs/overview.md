@@ -3,9 +3,8 @@
 **石畳** — *stone pavement / paving stones*  
 Retained widget library for the Chakai Stack. C17 static library.
 
-Inspiration (ideas only, not an API clone): **Bubbles** — reusable TUI
-components. **Ishidatami** is a path of finished stones you walk on: few
-widgets, fully laid, not a quarry of half-cut rocks.
+**Ishidatami** is a path of finished stones you walk on: few widgets, fully
+laid, not a quarry of half-cut rocks.
 
 ---
 
@@ -49,7 +48,7 @@ boring.
 - Forms engine (**Toi** builds on these stones)
 - Motion math (Todomari values, if an app uses them, arrive as Chakai messages; Ishidatami does not link Todomari)
 - Full mouse matrix (apps/Toi may register widget regions in Ryouiki; Ishidatami does not link Ryouiki)
-- Cloning Bubbles package APIs or names
+- Copying another toolkit's API surface
 
 ---
 

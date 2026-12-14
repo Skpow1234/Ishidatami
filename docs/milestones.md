@@ -90,3 +90,5 @@ M2 exit is green.
 2. All five widgets keyboard-usable without mouse.
 3. Render goldens pass on CI.
 4. New widget proposals rejected until M2 exit is green.
+
+Features beyond M3: see [roadmap.md](roadmap.md).
