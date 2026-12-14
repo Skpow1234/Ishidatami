@@ -281,10 +281,11 @@ static inline int ishi_row_seg(IshiRow *r, const char *prefix, const char *text,
 /* Fill the rest of the row with plain spaces. */
 static inline void ishi_row_fill(IshiRow *r)
 {
-    static const char spaces[32] = "                                ";
+    static const char spaces[] = "                                "; /* 32 columns + NUL */
+    const int chunk = (int)sizeof spaces - 1;                         /* never emit the NUL */
 
     while (r->rem > 0) {
-        int n = r->rem < (int)sizeof spaces ? r->rem : (int)sizeof spaces;
+        int n = r->rem < chunk ? r->rem : chunk;
 
         ishi_out_put(r->o, spaces, (size_t)n);
         r->rem -= n;

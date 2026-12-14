@@ -340,6 +340,35 @@ TEST(widest_region_is_accepted)
     IT_CHECK_EQ(n, (int)strlen(big));
 }
 
+/* Regression: padding is written in 32-column chunks; rows around that boundary must be exactly
+ * as wide as requested and must never contain a NUL byte (found with GCC 15, which rejects an
+ * unterminated 32-char array initializer). */
+TEST(blank_rows_are_exact_around_the_chunk_boundary)
+{
+    static const int widths[] = {31, 32, 33, 64, 65, 100};
+    static char out[512];
+    static const char *const items[] = {"x"};
+    IshidatamiList l;
+    size_t i;
+
+    ishidatami_list_init(&l, items, 1);
+    for (i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+        const int w = widths[i];
+        const char *row2;
+        int n = render(&l, 0, 0, w, 2, IRODORI_COLOR_NONE, out, sizeof out);
+        int spaces = 0;
+
+        IT_CHECK_EQ(n, (int)strlen(out));
+        row2 = strstr(out, ESC "[2;1H");
+        IT_CHECK(row2 != NULL);
+        for (row2 += 6; *row2 != '\0'; row2++) {
+            IT_CHECK(*row2 == ' ');
+            spaces++;
+        }
+        IT_CHECK_EQ(spaces, w);
+    }
+}
+
 int main(int argc, char **argv)
 {
     static const it_case cases[] = {
@@ -366,6 +395,7 @@ int main(int argc, char **argv)
         IT_CASE(inconsistent_state_is_reported),
         IT_CASE(view_is_pure_and_repeatable),
         IT_CASE(widest_region_is_accepted),
+        IT_CASE(blank_rows_are_exact_around_the_chunk_boundary),
     };
     return it_main("test_list_view", cases, sizeof cases / sizeof cases[0], argc, argv);
 }
