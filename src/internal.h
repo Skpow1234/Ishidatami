@@ -1,10 +1,10 @@
 /*
- * Internal helpers shared by list.c and confirm.c (not installed, not part of the API):
+ * Internal helpers shared by the widgets (not installed, not part of the API):
  * bounded output, UTF-8 sanitizing / width-correct clipping, row building, scrolling.
  *
- * Header-only (static inline) on purpose: M0 has exactly one source file per widget.
- * Irodori v0.1.0 has no truncate / pad (those are Irodori M1), so clipping by display
- * width is done here with irodori_width() per character.
+ * Header-only (static inline) on purpose: one source file per widget.
+ * Irodori v0.1.0 has no truncate / pad (they arrive with an Irodori v0.2.0 tag), so clipping
+ * by display width is done here with irodori_width() per character.
  */
 #ifndef ISHIDATAMI_INTERNAL_H
 #define ISHIDATAMI_INTERNAL_H

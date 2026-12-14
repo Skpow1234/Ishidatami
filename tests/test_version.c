@@ -16,13 +16,13 @@ TEST(macros_are_usable_in_constant_expressions)
 {
     enum { v = ISHIDATAMI_VERSION_MAJOR * 10000 + ISHIDATAMI_VERSION_MINOR * 100 + ISHIDATAMI_VERSION_PATCH };
 
-    IT_CHECK_EQ(v, 100); /* 0.1.0 */
+    IT_CHECK_EQ(v, ISHIDATAMI_EXPECT_MAJOR * 10000 + ISHIDATAMI_EXPECT_MINOR * 100 + ISHIDATAMI_EXPECT_PATCH);
 }
 
 TEST(upstream_headers_meet_the_minimum)
 {
-    /* Requires table: Chakai >= v0.1.0, Irodori >= v0.1.0. */
-    IT_CHECK(CHAKAI_VERSION_MAJOR > 0 || CHAKAI_VERSION_MINOR >= 1);
+    /* Requires table: Chakai >= v0.2.0, Irodori >= v0.1.0. */
+    IT_CHECK(CHAKAI_VERSION_MAJOR > 0 || CHAKAI_VERSION_MINOR >= 2);
     IT_CHECK(IRODORI_VERSION_MAJOR > 0 || IRODORI_VERSION_MINOR >= 1);
 }
 

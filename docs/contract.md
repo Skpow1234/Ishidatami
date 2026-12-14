@@ -2,7 +2,8 @@
 
 What Ishidatami promises to code that includes it. Derived from the layout and API
 sketch in [architecture.md](architecture.md); the additions and deviations made for
-v0.1.0 are listed under [Decisions (made in M0)](#decisions-made-in-m0).
+v0.1.0 are listed under [Decisions (made in M0)](#decisions-made-in-m0), those for v0.2.0
+under [Decisions (made in M1)](#decisions-made-in-m1).
 
 ## Public headers
 
@@ -11,8 +12,8 @@ v0.1.0 are listed under [Decisions (made in M0)](#decisions-made-in-m0).
 | `ishidatami/ishidatami.h` | Core header: `ISHIDATAMI_VERSION_*`, view limits (`ISHIDATAMI_MAX_VIEW_WIDTH` / `_HEIGHT` / `_COORD`), `IshidatamiError`. Does **not** include the widgets | experimental | v0.1.0 |
 | `ishidatami/list.h` | List widget: vertical selection (`IshidatamiList`, `ishidatami_list_init` / `_set_height` / `_update` / `_view`) | experimental | v0.1.0 |
 | `ishidatami/confirm.h` | Confirm widget: modal yes/no (`IshidatamiConfirm`, `ishidatami_confirm_init` / `_reset` / `_update` / `_view`) | experimental | v0.1.0 |
-| `ishidatami/input.h` | Input widget: single-line text (UTF-8 basic) | experimental | planned (M1) |
-| `ishidatami/viewport.h` | Viewport widget: scrollable text/region | experimental | planned (M1) |
+| `ishidatami/input.h` | Input widget: single-line UTF-8 text in a caller buffer (`IshidatamiInput`, `ishidatami_input_init` / `_set_width` / `_set_text` / `_update` / `_view`) | experimental | implemented (M1, unreleased; target v0.2.0) |
+| `ishidatami/viewport.h` | Viewport widget: scrollable multi-line text (`IshidatamiViewport`, `ishidatami_viewport_init` / `_set_text` / `_set_size` / `_scroll_to` / `_update` / `_view`) | experimental | implemented (M1, unreleased; target v0.2.0) |
 | `ishidatami/progress.h` | Progress widget: determinate bar + indeterminate spinner (tick-driven) | experimental | planned (M2) |
 
 Each widget follows the same `update` / `view` pattern as the list. Include the
@@ -48,12 +49,12 @@ installed.
 |-----------|--------|-------|
 | List (`ishidatami_list_*`, `IshidatamiList`) | experimental | Shape taken from the API sketch plus the decisions below; not stable before v1.0.0 |
 | Confirm (`ishidatami_confirm_*`, `IshidatamiConfirm`) | experimental | Same `update` / `view` pattern |
-| Input | experimental | Planned (M1); UTF-8 handling and buffer bounds may change |
-| Viewport | experimental | Planned (M1) |
+| Input (`ishidatami_input_*`, `IshidatamiInput`) | experimental | M1; UTF-8 cluster rules, key map, the caret / terminal-cursor behaviour and buffer bounds may change |
+| Viewport (`ishidatami_viewport_*`, `IshidatamiViewport`) | experimental | M1; text is borrowed, no wrapping; the line / column model may change |
 | Progress / spinner | experimental | Planned (M2); needs Chakai tick (Chakai >= v0.2.0) |
 | Focus / blur helpers | experimental | M0 only has the `focused` field; handoff helpers are planned for M3 |
 | Region reporting | experimental | No hook in v0.1.0, see Open items |
-| Keyboard maps per widget | experimental | Listed under Decisions for M0; the full documentation is an M3 item |
+| Keyboard maps per widget | experimental | Listed under Decisions for M0 (list, confirm) and M1 (input, viewport); the consolidated documentation is an M3 item |
 | Anything under `src/`, per-widget object libs | internal | No compatibility promise |
 
 ---
@@ -63,9 +64,10 @@ installed.
 - **Prefix:** public symbols use `ishidatami_` (functions) and `Ishidatami` (types);
   macros use `ISHIDATAMI_`.
 - **Ownership / lifetime:** each widget owns or clearly borrows its state. `items`
-  (list) and `prompt` / labels (confirm) are borrowed (`const char *`): the caller keeps
-  them alive for as long as the widget uses them. Widgets do not free caller memory and
-  never allocate.
+  (list), `prompt` / labels (confirm), `placeholder` (input) and `text` (viewport) are
+  borrowed (`const char *`): the caller keeps them alive for as long as the widget uses
+  them. The input's text buffer is borrowed too, but writable: the caller lends `buf` / `cap`
+  and the widget edits it in place. Widgets do not free caller memory and never allocate.
 - **Update / view split:** `update` is the only function that mutates widget state;
   `view` takes `const` state and renders into a clipped region `(x, y, w, h)`.
 - **Painting:** all styling goes through Irodori (`irodori_render`, `irodori_width`);
@@ -178,6 +180,118 @@ Made while implementing M0 (v0.1.0); all of them stay `experimental` and may cha
   (`KUCHI_TAG` of the Chakai tag), Ishidatami never calls it. If `IRODORI_TAG` and the
   Irodori tag Chakai expects ever differ, Ishidatami's pin is used for both.
 
+## Decisions (made in M1)
+
+Made while implementing M1 (target tag v0.2.0, not tagged yet); all stay `experimental`.
+They follow the M0 design: retained struct, pure `update(state, ChakaiMsg)` returning an event,
+`view(state, x, y, w, h, level, dst, dst_sz)` into a caller buffer (size query, all-or-nothing,
+every row addressed absolutely and padded to `w`), width-correct clipping over `irodori_width`,
+sanitized text, no hidden global state and no I/O. Everything under "Decisions (made in M0)"
+(error style, view output rules, key modifiers, focus field) applies unchanged.
+
+- **Chakai pin is v0.2.0.** `cmake/Dependencies.cmake` pins `CHAKAI_TAG` to `v0.2.0` (Irodori
+  stays declared first at `v0.1.0`, which is also what Chakai v0.2.0 expects, so the single
+  `Irodori::irodori` is unchanged; Kuchi comes in at Chakai's `v0.1.0`). M1 needs from it only
+  what the demos use (`chakai_view_color_level`) and the extended `ChakaiMsg` (the `TICK`
+  type and `id`, which input and viewport ignore). No tick or batch command is used before M2.
+  `ChakaiCmd` is a union in v0.2.0; the demos still build commands with `chakai_cmd_quit`.
+- **Colour level (was Open item 3).** The demos now take the level from
+  `chakai_view_color_level(out)` instead of reading `NO_COLOR` themselves. The widgets still
+  take an `irodori_color_level` argument (a pure `view` cannot ask Chakai), so unit tests stay
+  independent of a running program.
+- **Input: signatures.**
+
+  ```c
+  int  ishidatami_input_init(IshidatamiInput *in, char *buf, size_t cap);
+  int  ishidatami_input_set_width(IshidatamiInput *in, int width);
+  int  ishidatami_input_set_text(IshidatamiInput *in, const char *text);
+  IshidatamiInputEvent ishidatami_input_update(IshidatamiInput *in, const ChakaiMsg *msg);
+  int  ishidatami_input_view(const IshidatamiInput *in, int x, int y, int w, int h,
+                             irodori_color_level level, char *dst, size_t dst_sz);
+  ```
+
+  Events: `NONE`, `MOVED` (caret only), `CHANGED` (text changed), `SUBMITTED` (Enter),
+  `CANCELLED` (Esc). The app reads the text straight from its own buffer (`in.buf`); there is
+  no getter.
+- **Input: storage.** The caller lends a writable buffer (`buf`, `cap` including the NUL,
+  `2 .. ISHIDATAMI_INPUT_MAX_CAP` = 4096). The widget never allocates and never writes outside
+  it; a character that does not fit is dropped (event `NONE`). `max_chars` (0 = off) limits the
+  number of code points. `init` clears the text; `set_text` replaces it (caret to the end) and is
+  all-or-nothing: invalid UTF-8, a control character, `cap` or `max_chars` overflow are errors and
+  leave the input untouched. The widget keeps the text valid UTF-8 without control characters; a
+  hand-written buffer is accepted and sanitized when drawn.
+- **Input: UTF-8 "basic".** The caret rests between *clusters*: one character plus the
+  zero-width marks after it (combining accents), so Left / Right / Backspace / Delete step over
+  "e + U+0301" as one unit. Grapheme rules beyond that (ZWJ emoji sequences, regional-indicator
+  flags, Hangul jamo) are **not** implemented: such sequences are several steps. Typed
+  characters other than C0 / DEL / C1 controls, surrogates and values above U+10FFFF are
+  accepted; width is whatever `irodori_width` says.
+- **Input: keys.** (focused; Alt-modified keys ignored, Shift allowed)
+
+  | Keys | Effect |
+  |------|--------|
+  | printable character | insert at the caret |
+  | Left / Right, Home / End, Ctrl+A / Ctrl+E | move the caret (by cluster / to the ends) |
+  | Backspace / Delete | delete the cluster before / under the caret |
+  | Ctrl+U / Ctrl+K / Ctrl+W | delete to the start / to the end / the word before the caret (blanks, then non-blanks) |
+  | Enter / Esc | events `SUBMITTED` / `CANCELLED`; the text is unchanged |
+
+  Any other key (Tab, Up, Down, PageUp / PageDown, F-keys, other Ctrl combinations) is ignored
+  so the app can use it for focus. Tab and Esc are the app's to interpret; the input never
+  changes `focused` itself.
+- **Input: view.** Row 0 shows the text, further rows are blank. Horizontal scrolling keeps the
+  caret cell visible: the app calls `set_width` (also on resize) so the scroll offset is
+  retained in the struct, and `view` additionally computes the window it draws, so it is correct
+  even if the app never called `set_width` (the offset is then not retained). The window also
+  moves back left when deletions leave room, so no blank space is wasted. A focused input draws
+  the cell under the caret (the character, or a blank at the end) in `cursor_style` (default
+  reverse + cyan) and **ends its output with an absolute cursor move to the caret cell**; this
+  is the only caret mark at `IRODORI_COLOR_NONE`, and it needs the terminal cursor to be
+  visible. Consequence: the focused input must be appended **last** in a frame (the demo does).
+  An unfocused input draws no caret, does not move the cursor and shows the *beginning* of the
+  text. An empty input shows `placeholder` (dim); while focused the caret sits on its first
+  character.
+- **Viewport: signatures.**
+
+  ```c
+  int  ishidatami_viewport_init(IshidatamiViewport *v, const char *text);
+  int  ishidatami_viewport_set_text(IshidatamiViewport *v, const char *text);
+  int  ishidatami_viewport_set_size(IshidatamiViewport *v, int width, int height);
+  int  ishidatami_viewport_scroll_to(IshidatamiViewport *v, int top, int left);
+  IshidatamiViewportEvent ishidatami_viewport_update(IshidatamiViewport *v, const ChakaiMsg *msg);
+  int  ishidatami_viewport_view(const IshidatamiViewport *v, int x, int y, int w, int h,
+                                irodori_color_level level, char *dst, size_t dst_sz);
+  ```
+
+  Events: `NONE`, `SCROLLED`.
+- **Viewport: content.** One borrowed NUL-terminated string, lines separated by `\n` (a
+  trailing `\n` ends the last line, it does not start a new one; `""` is 0 lines). It is scanned
+  once by `init` / `set_text` (lines, widest line in columns; at most
+  `ISHIDATAMI_VIEWPORT_MAX_LINES` = 1,000,000 lines); `view` walks the text from the start to
+  `top` each frame, which is O(size of text above the window) and fine for logs and help text
+  but not for huge buffers. The caller must keep the text alive and unchanged until the next
+  `set_text`. Lines are never wrapped. No line-array variant exists.
+- **Viewport: scrolling.** `top` and `left` (display columns) are retained. `set_size` tells the
+  widget its region so scrolling stops when the last line / column is visible; with an unknown
+  size (0) the last line / column may scroll to the top / left edge. `set_text` keeps the position
+  clamped to the new text; "follow the tail" is `scroll_to(v, INT_MAX, left)`. `view` clamps what
+  it draws (no blank rows or columns that scrolling back would fill) without changing the state.
+  Keys (focused, no Ctrl / Alt): Up / `k`, Down / `j` (1 line), PageUp / PageDown (`height`
+  lines, 1 while unknown), Home / `g`, End / `G`, Left / `h`, Right / `l`
+  (`ISHIDATAMI_VIEWPORT_HSTEP` = 4 columns). `focused` only gates keys; the picture does not
+  change.
+- **Clipping at both edges.** The clip (`src/internal.h`) now supports skipping leading columns:
+  a wide character cut by the left edge is replaced by blanks for its visible columns, one cut
+  by the right edge is not drawn and padded with a blank, zero-width marks follow their base
+  (and vanish with it when it scrolls out), control characters are dropped (TAB and CR too: the
+  viewport does not expand tabs), invalid bytes become U+FFFD. The list, confirm, input and
+  viewport share this code, so they clip identically (`test_clip`).
+- **Irodori truncate (Open item 4) stays open.** Irodori v0.2.0 is not tagged, so M1 keeps the
+  local clip and the pin at Irodori v0.1.0.
+- **Version bump.** Input and viewport are developed under `project(VERSION 0.1.0)` /
+  `ISHIDATAMI_VERSION_* = 0.1.0`; the bump to 0.2.0 (CMake and header together, the configure
+  check and `test_version` enforce that they agree) belongs in the release change that also
+  turns `## [Unreleased]` into `## [0.2.0]` and is tagged `v0.2.0`.
 ---
 
 ## Compatibility
@@ -187,11 +301,12 @@ Mirrors the Requires table in [relations.md](relations.md#requires).
 | Ishidatami | Chakai | Irodori |
 |------------|--------|---------|
 | v0.1.0 (M0) | >= v0.1.0 | >= v0.1.0 |
-| v0.2.0 (M1) | >= v0.1.0 | >= v0.2.0 (truncate verification, see Open items) |
+| v0.2.0 (M1) | >= v0.2.0 | >= v0.1.0 (a truncate swap would need >= v0.2.0, see Open items) |
 | v0.3.0 (M2) | >= v0.2.0 (tick commands) | >= v0.2.0 |
 | v0.4.0 (M3) | >= v0.2.0 | >= v0.2.0 |
 
-M0 is built and tested against Chakai v0.1.0 and Irodori v0.1.0 exactly.
+M0 was built and tested against Chakai v0.1.0 and Irodori v0.1.0 exactly. M1 is built and tested
+against Chakai v0.2.0 and Irodori v0.1.0 exactly (Kuchi v0.1.0 through Chakai).
 
 Release notes: see [CHANGELOG.md](../CHANGELOG.md).
 
@@ -208,16 +323,31 @@ Not decided yet; flagged here, not resolved:
 2. **Todomari-driven values.** Whether progress/spinner accepts an externally supplied
    value through a dedicated message/setter (for smoothed progress arriving as a Chakai
    msg) is undecided. Spinner starts with plain tick frames.
-3. **Colour level for `view`.** Chakai v0.1.0 does not expose Kuchi's colour level to
-   `view`, so apps pass an `irodori_color_level` themselves (the demo uses
-   `IRODORI_COLOR_16`, or none with `NO_COLOR`). Revisit when Chakai exposes the mapping
-   (Chakai Open item, M1).
-4. **Irodori truncate in M1.** The M0 clip is local (see Decisions). Whether M1 swaps it
-   for `irodori_truncate` (Irodori >= v0.2.0), and whether the ambiguous / emoji-sequence
-   width differences matter, is open.
-5. **Appending directly to a `ChakaiView`.** M0 renders to a caller buffer. A helper that
+3. **Colour level for `view`.** *Decided in M1, kept here for the remaining question.* Chakai
+   v0.2.0 provides `chakai_view_color_level(out)` and the demos use it. The widgets still take
+   an `irodori_color_level` argument rather than a `ChakaiView *`; whether a convenience
+   overload that reads the level from the view is wanted (it would make the widgets link
+   Chakai's runtime, see item 5) is undecided.
+4. **Irodori truncate / pad.** Still open after M1. Irodori v0.2.0 is not tagged, so the local
+   clip is kept. Whether to swap it for `irodori_truncate` / `irodori_pad` (or only check it
+   against them in tests), and whether the ambiguous-width / emoji-sequence differences between
+   the local per-character clip and Irodori's matter, is undecided. The M1 checklist item
+   "Clip + Irodori truncate verified" stays unticked until then.5. **Appending directly to a `ChakaiView`.** M0 renders to a caller buffer. A helper that
    appends straight to a `ChakaiView *` (saving the app's scratch buffer) is possible but
    would make the widgets link Chakai's runtime in unit tests; undecided.
 6. **Mouse.** Optional per the widget contract; not part of the MVP contract.
 7. **Focus handoff helpers / messages.** Only the `focused` field exists (M3).
 8. **Error text.** There is no `ishidatami_strerror` yet.
+9. **Terminal cursor / caret.** The focused input ends its output with a cursor move to the
+   caret cell and relies on the terminal cursor being visible; Chakai v0.2.0 has no command to
+   show, hide or shape the cursor, so an app cannot choose. If Chakai adds one, the input may
+   stop parking the cursor (and the "append the input last" rule would go away). The behaviour
+   has only been checked through a pseudo-terminal, not in a real terminal emulator.
+10. **Input editing depth.** Not in M1: password masking, selection and clipboard, word-wise
+    Ctrl+Left / Ctrl+Right, undo, grapheme-cluster rules beyond "base + zero-width marks"
+    (ZWJ emoji, flags, Hangul jamo), IME / composition, multi-line input.
+11. **Viewport extras.** Not in M1: soft wrapping, a scrollbar / position indicator,
+    tab expansion (TABs are dropped), a line-array source (as the list has), follow-the-tail as
+    a flag (it is `scroll_to(v, INT_MAX, ...)` after `set_text`), and an index of line starts to
+    avoid the O(n) walk per frame for very large texts.
+12. **Mouse wheel / click** for input and viewport (item 6 covers mouse in general).

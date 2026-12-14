@@ -140,7 +140,9 @@ Keep personal overrides in `CMakeUserPresets.json` (gitignored):
 line if none exists.)
 
 **Release flow:** tag the upstream first -> bump `CHAKAI_TAG` / `IRODORI_TAG` here ->
-run the integration tests (`ctest -L integration`) -> tag Ishidatami.
+run the integration tests (`ctest -L integration`) -> in the release change bump
+`project(VERSION)` and `ISHIDATAMI_VERSION_*` together and turn `## [Unreleased]` in the
+changelog into the version section -> tag Ishidatami.
 
 The `Foundation/` folder is only a local convenience for working on several repos at
 once. Nothing in this repo requires it.
@@ -155,14 +157,14 @@ only upstream **behavior**, never upstream headers.
 
 | CTest label | What it covers | Needs |
 |-------------|----------------|-------|
-| `unit` | List and confirm (M0) as pure `update` / `view` functions: scripted messages in, state / events checked, rendered output compared with goldens at `IRODORI_COLOR_NONE` and styled levels. Files: `test_list_update`, `test_list_view`, `test_confirm_update`, `test_confirm_view`, `test_golden`, `test_version` (89 cases, one CTest entry per case). Input, viewport and progress/spinner tests arrive with their milestones | No terminal, no network at run time; `chakai_fake`; real Irodori (it is pure) |
-| `integration` | The `settings_screen` example (list + confirm in M0; the five-widget screen is M2) running as a real Chakai program inside a pseudo-terminal that `test_settings_pty` creates (`pick_yes`, `pick_no`, `quit_esc`, `quit_ctrl_c`, `not_a_tty`) | Linux, real Chakai and Kuchi (fetched), `openpty` from glibc (`-lutil` when needed) |
+| `unit` | List and confirm (M0), input and viewport (M1) as pure `update` / `view` functions: scripted messages in, state / events checked, rendered output compared with goldens at `IRODORI_COLOR_NONE` and styled levels, multibyte cases included. Files: `test_list_update`, `test_list_view`, `test_confirm_update`, `test_confirm_view`, `test_input_update`, `test_input_view`, `test_viewport_update`, `test_viewport_view`, `test_clip` (clipping checked across the widgets), `test_golden`, `test_version` (185 cases, one CTest entry per case). Progress/spinner tests arrive with M2 | No terminal, no network at run time; `chakai_fake`; real Irodori (it is pure) |
+| `integration` | The `settings_screen` example (list + confirm in M0; the five-widget screen is M2) and the `notes_screen` example (input + viewport, M1) running as real Chakai programs inside a pseudo-terminal that `test_settings_pty` (`pick_yes`, `pick_no`, `quit_esc`, `quit_ctrl_c`, `not_a_tty`) and `test_notes_pty` (`utf8_note`, `edit_keys`, `scroll_notes`, `quit_ctrl_c`, `not_a_tty`) create through the shared `tests/pty_harness.h` (10 cases) | Linux, real Chakai and Kuchi (fetched), `openpty` from glibc (`-lutil` when needed) |
 
 Fakes (under `tests/fakes/`):
 
 | Fake | Replaces upstream behavior | What it provides | Path |
 |------|----------------------------|------------------|------|
-| `chakai_fake` | Chakai's runtime loop behavior (poll an event, call update, redraw) | A tiny scripted driver: `cf_script(&driver, "down down enter resize:80x24 ctrl+c")` feeds key / resize messages to a widget's `update` through an adapter and records the events it returned; the test then calls the widget's `view` and compares the string with a golden. `cf_visible` prints ESC readably in failures. No tick messages: Chakai v0.1.0 has none. Message types come from the real Chakai headers | `tests/fakes/chakai_fake.h`, `tests/fakes/chakai_fake.c` |
+| `chakai_fake` | Chakai's runtime loop behavior (poll an event, call update, redraw) | A tiny scripted driver: `cf_script(&driver, "down down enter resize:80x24 ctrl+c")` feeds key / resize / tick messages to a widget's `update` through an adapter and records the events it returned; the test then calls the widget's `view` and compares the string with a golden. `cf_visible` prints ESC readably in failures. Tokens added for M1: `del`, `f5`, `U+<hex>` (a character by Unicode scalar value, for multibyte typing) and `tick:<id>` (a `CHAKAI_MSG_TICK`, Chakai >= v0.2.0; the widgets must ignore it). Message types come from the real Chakai headers | `tests/fakes/chakai_fake.h`, `tests/fakes/chakai_fake.c` |
 
 Irodori has no fake: it is pure (no I/O), so unit tests use the real one. The unit tests
 link the real `ishidatami` library (and, transitively, Chakai and Kuchi libraries that

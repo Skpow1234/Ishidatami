@@ -3,11 +3,12 @@
  *
  * Core header: version macros, limits and the shared error codes. It does NOT
  * include the widgets; include the per-widget headers you use:
- *   <ishidatami/list.h>, <ishidatami/confirm.h>
+ *   <ishidatami/list.h>, <ishidatami/confirm.h>, <ishidatami/input.h>, <ishidatami/viewport.h>
  *
  * API status: experimental until v1.0.0 (see docs/contract.md).
  *
  * v0.1.0 (M0): list and confirm.
+ * M1 (unreleased, target v0.2.0): input and viewport.
  */
 #ifndef ISHIDATAMI_ISHIDATAMI_H
 #define ISHIDATAMI_ISHIDATAMI_H
@@ -18,7 +19,7 @@ extern "C" {
 
 /* Keep in sync with project(Ishidatami VERSION ...) in CMakeLists.txt (checked at configure time). */
 #define ISHIDATAMI_VERSION_MAJOR 0
-#define ISHIDATAMI_VERSION_MINOR 1
+#define ISHIDATAMI_VERSION_MINOR 2
 #define ISHIDATAMI_VERSION_PATCH 0
 
 /* Largest region (columns / rows) a widget view accepts; larger values are ISHIDATAMI_ERR_ARG. */
