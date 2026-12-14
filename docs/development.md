@@ -39,6 +39,7 @@ podman run --rm -it -v "${PWD}:/work/Ishidatami" -w /work/Ishidatami ishidatami-
 cmake -S . -B build-linux -G Ninja
 cmake --build build-linux
 ctest --test-dir build-linux -L unit --output-on-failure
+ctest --test-dir build-linux -L integration --output-on-failure
 ```
 
 Use a separate build folder per environment (`build-win`, `build-linux`,
@@ -52,29 +53,37 @@ The authoritative list (kind, minimum version, what it is used for) is in
 [relations.md](relations.md#requires). Ishidatami requires Chakai and Irodori, both
 `hard` and linked in `core`.
 
-They are resolved with CMake `FetchContent` by git **tag**, declared in the planned
-file `cmake/Dependencies.cmake`, one CACHE variable per dependency (`CHAKAI_TAG`,
+They are resolved with CMake `FetchContent` by git **tag**, declared in
+`cmake/Dependencies.cmake`, one CACHE variable per dependency (`CHAKAI_TAG`,
 `IRODORI_TAG`):
 
 ```cmake
 # cmake/Dependencies.cmake
 include(FetchContent)
-set(CHAKAI_TAG "main" CACHE STRING "Chakai git tag to fetch (use a vX.Y.Z tag once released)")
-FetchContent_Declare(chakai
-  GIT_REPOSITORY https://github.com/Skpow1234/Chakai.git
-  GIT_TAG        ${CHAKAI_TAG})
-FetchContent_MakeAvailable(chakai)   # provides Chakai::chakai
 
+# Irodori first: FetchContent keeps the FIRST declaration of a name, and Chakai's own
+# Dependencies.cmake declares Irodori (and Kuchi) too. Ishidatami's pin wins this way.
 set(IRODORI_TAG "v0.1.0" CACHE STRING "Irodori git tag to fetch (use a vX.Y.Z tag once released)")
 FetchContent_Declare(irodori
   GIT_REPOSITORY https://github.com/Skpow1234/Irodori.git
   GIT_TAG        ${IRODORI_TAG})
-FetchContent_MakeAvailable(irodori)  # provides Irodori::irodori
+FetchContent_MakeAvailable(irodori) # provides Irodori::irodori
+
+set(CHAKAI_TAG "v0.1.0" CACHE STRING "Chakai git tag to fetch (use a vX.Y.Z tag once released)")
+FetchContent_Declare(chakai
+  GIT_REPOSITORY https://github.com/Skpow1234/Chakai.git
+  GIT_TAG        ${CHAKAI_TAG})
+FetchContent_MakeAvailable(chakai)  # provides Chakai::chakai (Kuchi comes in through Chakai)
 ```
 
+- **Shared Irodori.** Because Irodori is made available before Chakai, Ishidatami's
+  `IRODORI_TAG` decides which Irodori both libraries link, and Chakai's own pin is
+  ignored. Keep `IRODORI_TAG` at (or above) the tag Chakai was released with. Kuchi is
+  fetched by Chakai's pin (`KUCHI_TAG` can still be set on the command line).
 - **Bootstrap rule:** until the first tag of a dependency exists, the default pin is
-  `main`. This is temporary; switch the default to the tag (e.g. `v0.1.0`) as soon as it
-  exists. Progress/spinner (M2) needs Chakai >= v0.2.0.
+  `main`. This is temporary; switch the default to the tag as soon as it exists. Both
+  pins are `v0.1.0` now (Chakai v0.1.0 exists). Progress/spinner (M2) needs Chakai >=
+  v0.2.0, which is not tagged yet.
 - **Optional dependencies:** there are none today. If added, each would be a separate
   optional target behind `ISHIDATAMI_WITH_<DEP>` (default OFF) and fetched only when ON;
   the core never requires them.
@@ -144,21 +153,23 @@ only upstream **behavior**, never upstream headers.
 
 | CTest label | What it covers | Needs |
 |-------------|----------------|-------|
-| `unit` | Every widget (list, confirm, input, viewport, progress/spinner) as a pure `update` / `view` function: scripted messages in, golden rendered output compared | No terminal, no network; `chakai_fake`; real Irodori (it is pure) |
-| `integration` | The `settings_screen` example (all five widgets) running in a real Chakai program | Real Chakai (and its own upstream), real tty |
+| `unit` | List and confirm (M0) as pure `update` / `view` functions: scripted messages in, state / events checked, rendered output compared with goldens at `IRODORI_COLOR_NONE` and styled levels. Files: `test_list_update`, `test_list_view`, `test_confirm_update`, `test_confirm_view`, `test_golden`, `test_version` (89 cases, one CTest entry per case). Input, viewport and progress/spinner tests arrive with their milestones | No terminal, no network at run time; `chakai_fake`; real Irodori (it is pure) |
+| `integration` | The `settings_screen` example (list + confirm in M0; the five-widget screen is M2) running as a real Chakai program inside a pseudo-terminal that `test_settings_pty` creates (`pick_yes`, `pick_no`, `quit_esc`, `quit_ctrl_c`, `not_a_tty`) | Linux, real Chakai and Kuchi (fetched), `openpty` from glibc (`-lutil` when needed) |
 
 Fakes (under `tests/fakes/`):
 
-| Fake | Replaces upstream behavior | Minimal subset it must provide | Planned path |
-|------|----------------------------|--------------------------------|--------------|
-| `chakai_fake` | Chakai's runtime loop behavior (program run loop, tick delivery, terminal I/O) | A tiny scripted driver: feed a scripted sequence of key / tick / resize messages to a widget's `update`, then call `view` and capture the rendered string for golden comparison. Message type definitions come from the real Chakai headers at the pinned tag | `tests/fakes/chakai_fake.h`, `tests/fakes/chakai_fake.c` |
+| Fake | Replaces upstream behavior | What it provides | Path |
+|------|----------------------------|------------------|------|
+| `chakai_fake` | Chakai's runtime loop behavior (poll an event, call update, redraw) | A tiny scripted driver: `cf_script(&driver, "down down enter resize:80x24 ctrl+c")` feeds key / resize messages to a widget's `update` through an adapter and records the events it returned; the test then calls the widget's `view` and compares the string with a golden. `cf_visible` prints ESC readably in failures. No tick messages: Chakai v0.1.0 has none. Message types come from the real Chakai headers | `tests/fakes/chakai_fake.h`, `tests/fakes/chakai_fake.c` |
 
-Irodori has no fake: it is pure (no I/O), so unit tests use the real one.
+Irodori has no fake: it is pure (no I/O), so unit tests use the real one. The unit tests
+link the real `ishidatami` library (and, transitively, Chakai and Kuchi libraries that
+they never call).
 
-What can **not** run in a container / plain CI: the `integration` tier needs a real tty
-(the `settings_screen` example is interactive), so run it natively in a terminal.
-Windows-specific console behavior is exercised only by native Windows runs, not in the
-Linux image.
+The `integration` tier needs a pty (it runs fine in the Podman image, no `-it` needed), but
+it does not exercise a real terminal emulator, and Windows-specific console behavior is
+exercised only by native Windows runs, not in the Linux image (there is no automated
+Windows console test).
 
 ---
 
@@ -186,8 +197,9 @@ dependencies are then fetched by tag (the container needs network access for tha
 If the mount is empty, run `podman machine start` first and make sure the repo
 is under a folder shared with the Podman machine (`C:\Users\...` by default).
 
-The image has gcc, cmake, ninja and gdb. `-it` is needed for an interactive shell; the
-`integration` tier still needs a real tty (see Standalone mode).
+The image has gcc, cmake, ninja and gdb. `-it` is needed for an interactive shell. The
+`integration` tests create their own pseudo-terminal, so
+`ctest --test-dir build-linux -L integration` also works without `-it` (see Standalone mode).
 
 ---
 

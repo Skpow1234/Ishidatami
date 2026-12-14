@@ -16,11 +16,16 @@ See [relations.md](relations.md#requires) for the authoritative dependency table
 **Goal:** the two simplest widgets work as pure update/view functions with a first demo.
 
 **Deliverables:**
-- [ ] List selection (up/down/enter)
-- [ ] Confirm modal
-- [ ] Example: pick item → confirm
+- [x] List selection (up/down/enter) - plus Home/End/PageUp/PageDown, j/k, optional wrap, scrolling; 21 + 23 unit cases (update, view)
+- [x] Confirm modal - yes/no highlight, y/n/Esc/Enter, answered-once; 15 + 18 unit cases (update, view)
+- [x] Example: pick item → confirm (`examples/settings_screen.c`, a real Chakai program; 4 pty scenarios in `ctest -L integration`)
 
 **Verify:** `ctest -L unit` passes the list and confirm golden tests; the example picks an item and shows the confirm modal.
+
+**Scope notes (honest status):**
+- Verified on Linux (gcc 14, Podman: Debug, Release, ASan + UBSan, repeated pty runs). Not run on native Windows / MSVC, and the demo has only been driven through a pseudo-terminal, not a real terminal emulator.
+- Clipping uses the widgets' own width-correct clip over `irodori_width` (Irodori v0.1.0 has no truncate); see [contract.md](contract.md#decisions-made-in-m0). The "Clip + Irodori truncate verified" item stays in M1.
+- No region-reporting hook and no focus-handoff helpers yet (M3); `focused` is a plain field.
 **Requires:** Chakai >= v0.1.0, Irodori >= v0.1.0.
 
 ### M1 — Input + Viewport (release: v0.2.0)

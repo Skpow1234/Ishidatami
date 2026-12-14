@@ -5,7 +5,7 @@
 | Dependency | Kind | Min version | Linked in | Used for |
 |------------|------|-------------|-----------|----------|
 | Chakai | hard | v0.1.0 (M0) | core | Message types (`ChakaiMsg`: key, resize) the widgets' `update` accepts; tick host (progress/spinner needs Chakai >= v0.2.0 (M1) tick commands, see [milestones.md](milestones.md)) |
-| Irodori | hard | v0.1.0 (M0) | core | All painting (styling, width, clip/truncate) |
+| Irodori | hard | v0.1.0 (M0) | core | All painting (styling `irodori_render`, width `irodori_width`; M0 clips by display width with `irodori_width`, `irodori_truncate` is an Irodori >= v0.2.0 / M1 option, see [contract.md](contract.md#open-items)) |
 
 Requires: Chakai >= v0.1.0, Irodori >= v0.1.0 (progress/spinner: Chakai >= v0.2.0).
 
