@@ -63,7 +63,7 @@ include(FetchContent)
 
 # Irodori first: FetchContent keeps the FIRST declaration of a name, and Chakai's own
 # Dependencies.cmake declares Irodori (and Kuchi) too. Ishidatami's pin wins this way.
-set(IRODORI_TAG "v0.1.0" CACHE STRING "Irodori git tag to fetch (use a vX.Y.Z tag once released)")
+set(IRODORI_TAG "v0.2.0" CACHE STRING "Irodori git tag to fetch (use a vX.Y.Z tag once released)")
 FetchContent_Declare(irodori
   GIT_REPOSITORY https://github.com/Skpow1234/Irodori.git
   GIT_TAG        ${IRODORI_TAG})
@@ -82,10 +82,11 @@ FetchContent_MakeAvailable(chakai)  # provides Chakai::chakai (Kuchi comes in th
   fetched by Chakai's pin (`KUCHI_TAG` can still be set on the command line).
 - **Bootstrap rule:** until the first tag of a dependency exists, the default pin is
   `main`. This is temporary; switch the default to the tag as soon as it exists. Both
-  pins exist now: `IRODORI_TAG` is `v0.1.0` and `CHAKAI_TAG` is `v0.2.0` (Chakai v0.2.0 is
+  pins exist now: `IRODORI_TAG` is `v0.2.0` (truncate / pad / fit and colour degrading, needed since Ishidatami v0.2.1; v0.1.0 and v0.2.0 of Ishidatami were built against Irodori v0.1.0) and `CHAKAI_TAG` is `v0.2.0` (Chakai v0.2.0 is
   tagged; it adds tick commands, batch, the colour-level mapping and styled view helpers).
   Input and viewport (M1) are built against Chakai v0.2.0; list and confirm alone would
-  also build against v0.1.0.
+  also build against v0.1.0. Chakai v0.2.0 itself declares Irodori v0.1.0; Ishidatami's pin wins
+  (declared first), which works because Irodori v0.2.0 only adds API.
 - **Optional dependencies:** there are none today. If added, each would be a separate
   optional target behind `ISHIDATAMI_WITH_<DEP>` (default OFF) and fetched only when ON;
   the core never requires them.
@@ -157,7 +158,7 @@ only upstream **behavior**, never upstream headers.
 
 | CTest label | What it covers | Needs |
 |-------------|----------------|-------|
-| `unit` | List and confirm (M0), input and viewport (M1) as pure `update` / `view` functions: scripted messages in, state / events checked, rendered output compared with goldens at `IRODORI_COLOR_NONE` and styled levels, multibyte cases included. Files: `test_list_update`, `test_list_view`, `test_confirm_update`, `test_confirm_view`, `test_input_update`, `test_input_view`, `test_viewport_update`, `test_viewport_view`, `test_clip` (clipping checked across the widgets), `test_golden`, `test_version` (185 cases, one CTest entry per case). Progress/spinner tests arrive with M2 | No terminal, no network at run time; `chakai_fake`; real Irodori (it is pure) |
+| `unit` | List and confirm (M0), input and viewport (M1) as pure `update` / `view` functions: scripted messages in, state / events checked, rendered output compared with goldens at `IRODORI_COLOR_NONE` and styled levels, multibyte cases included. Files: `test_list_update`, `test_list_view`, `test_confirm_update`, `test_confirm_view`, `test_input_update`, `test_input_view`, `test_viewport_update`, `test_viewport_view`, `test_clip` (clipping checked across the widgets), `test_fit` (the Irodori truncate / fit cut: ellipsis, wide characters, combining marks, ZWJ / skin-tone / flag clusters, rows compared with `irodori_fit` called directly), `test_degrade` (colours degraded at 16 / 256 colours through every widget), `test_golden`, `test_version` (216 cases, one CTest entry per case). Progress/spinner tests arrive with M2 | No terminal, no network at run time; `chakai_fake`; real Irodori (it is pure) |
 | `integration` | The `settings_screen` example (list + confirm in M0; the five-widget screen is M2) and the `notes_screen` example (input + viewport, M1) running as real Chakai programs inside a pseudo-terminal that `test_settings_pty` (`pick_yes`, `pick_no`, `quit_esc`, `quit_ctrl_c`, `not_a_tty`) and `test_notes_pty` (`utf8_note`, `edit_keys`, `scroll_notes`, `quit_ctrl_c`, `not_a_tty`) create through the shared `tests/pty_harness.h` (10 cases) | Linux, real Chakai and Kuchi (fetched), `openpty` from glibc (`-lutil` when needed) |
 
 Fakes (under `tests/fakes/`):

@@ -5,9 +5,9 @@
 | Dependency | Kind | Min version | Linked in | Used for |
 |------------|------|-------------|-----------|----------|
 | Chakai | hard | v0.2.0 (M1) | core | Message types (`ChakaiMsg`: key, resize, tick) the widgets' `update` accepts; the colour-level mapping (`chakai_view_color_level`) the demos use; tick host (progress/spinner, M2, uses the tick commands). M0 (list, confirm) only needs v0.1.0; M1 (input, viewport) is built and tested against v0.2.0, see [milestones.md](milestones.md) |
-| Irodori | hard | v0.1.0 (M0) | core | All painting (styling `irodori_render`, width `irodori_width`; M0 and M1 clip by display width with `irodori_width`, `irodori_truncate` / `irodori_pad` (Irodori >= v0.2.0) are a later option, see [contract.md](contract.md#open-items)) |
+| Irodori | hard | v0.2.0 (since Ishidatami v0.2.1) | core | All painting: styling `irodori_render` (which degrades colours per level), width `irodori_width`, and the width-correct cut of every row (`irodori_truncate` / `irodori_fit` / `irodori_pad`, with the optional ellipsis). Ishidatami v0.1.0 and v0.2.0 were built against Irodori v0.1.0 and clipped with their own code; see [contract.md](contract.md#decisions-made-in-v021) |
 
-Requires: Chakai >= v0.2.0 (list and confirm alone: >= v0.1.0), Irodori >= v0.1.0.
+Requires: Chakai >= v0.2.0 (list and confirm alone: >= v0.1.0), Irodori >= v0.2.0.
 
 Not dependencies: Kuchi (never called directly), Todomari, Ryouiki, Toi. See
 [development.md](development.md#dependencies) for how the table is wired in CMake and

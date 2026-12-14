@@ -200,7 +200,7 @@ TEST(styled_levels_256_and_truecolor_match_for_indexed_colors)
     IT_CHECK(strstr(a, ESC "[7;36m> alpha ") != NULL);
 }
 
-TEST(custom_styles_are_used_and_irodori_omits_colors_a_level_cannot_show)
+TEST(custom_styles_are_used_and_degraded_to_the_level)
 {
     IshidatamiList l;
     char out[512];
@@ -211,8 +211,14 @@ TEST(custom_styles_are_used_and_irodori_omits_colors_a_level_cannot_show)
                                            irodori_color_rgb(1, 2, 3));
     render(&l, 0, 0, 6, 2, IRODORI_COLOR_TRUE, out, sizeof out);
     IT_CHECK_STR(out, ESC "[1;1H" ESC "[1;38;2;1;2;3m> alph" ESC "[0m" ESC "[2;1H" ESC "[3m  beta" ESC "[0m");
-    render(&l, 0, 0, 6, 2, IRODORI_COLOR_16, out, sizeof out); /* no degrade in Irodori v0.1.0: rgb omitted */
-    IT_CHECK_STR(out, ESC "[1;1H" ESC "[1m> alph" ESC "[0m" ESC "[2;1H" ESC "[3m  beta" ESC "[0m");
+    /* Irodori >= v0.2.0 degrades the style: rgb(1,2,3) is nearest to base colour 0 (black) at 16 colours
+     * (Irodori v0.1.0 omitted it), and to palette entry 16 (the cube's black) at 256 colours */
+    render(&l, 0, 0, 6, 2, IRODORI_COLOR_16, out, sizeof out);
+    IT_CHECK_STR(out, ESC "[1;1H" ESC "[1;30m> alph" ESC "[0m" ESC "[2;1H" ESC "[3m  beta" ESC "[0m");
+    render(&l, 0, 0, 6, 2, IRODORI_COLOR_256, out, sizeof out);
+    IT_CHECK_STR(out, ESC "[1;1H" ESC "[1;38;5;16m> alph" ESC "[0m" ESC "[2;1H" ESC "[3m  beta" ESC "[0m");
+    render(&l, 0, 0, 6, 2, IRODORI_COLOR_NONE, out, sizeof out); /* no colour, no attributes at all */
+    IT_CHECK_STR(out, ESC "[1;1H> alph" ESC "[2;1H  beta");
 }
 
 TEST(unfocused_cursor_row_uses_the_blur_style)
@@ -386,7 +392,7 @@ int main(int argc, char **argv)
         IT_CASE(null_item_entry_is_an_empty_row),
         IT_CASE(styled_golden_at_color_16),
         IT_CASE(styled_levels_256_and_truecolor_match_for_indexed_colors),
-        IT_CASE(custom_styles_are_used_and_irodori_omits_colors_a_level_cannot_show),
+        IT_CASE(custom_styles_are_used_and_degraded_to_the_level),
         IT_CASE(unfocused_cursor_row_uses_the_blur_style),
         IT_CASE(size_query_matches_the_rendered_length),
         IT_CASE(small_buffer_fails_all_or_nothing),

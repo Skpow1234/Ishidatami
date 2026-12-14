@@ -2,8 +2,8 @@
 
 ## Layout
 
-Planned layout; entries marked `(M0)` exist in v0.1.0, `(M1)` are implemented for v0.2.0
-(not tagged yet), the rest arrive with the milestone in brackets.
+Planned layout; entries marked `(M0)` exist in v0.1.0, `(M1)` in v0.2.0 (v0.2.1 changes
+only `internal.h`, the list / confirm headers and the tests), the rest arrive with the milestone in brackets.
 
 ```text
 ishidatami/
@@ -17,7 +17,7 @@ ishidatami/
   src/
     list.c            (M0)
     confirm.c         (M0)
-    internal.h        (M0)  shared clip (M1: with left skip) / row / output helpers, header-only, not installed
+    internal.h        (M0)  shared sanitizer (with left skip) over Irodori's truncate / fit / pad (v0.2.1), row / output helpers, header-only, not installed
     input.c           (M1)
     viewport.c        (M1)
     progress.c        (M2)
@@ -95,7 +95,7 @@ Same pattern for the other widgets (`confirm` exists in M0, `input` and `viewpor
 
 1. **Ship fewer, finish them** — five solid stones beat twenty half ports.
 2. **Retained state** — matches Chakai; avoid rebuilding widgets ad hoc each frame without clear ownership.
-3. **Clip is mandatory** — widgets must respect `w,h`; M0 and M1 clip by display width with `irodori_width` (a swap to Irodori's truncate waits for an Irodori v0.2.0 tag).
+3. **Clip is mandatory** — widgets must respect `w,h`; since v0.2.1 the right edge is cut by Irodori (`irodori_truncate` / `irodori_fit` / `irodori_pad`, Irodori >= v0.2.0); only sanitizing and the viewport's left-edge skip stay local (v0.1.0 and v0.2.0 clipped per character with `irodori_width`).
 4. **Focus is explicit** — do not steal keys when unfocused.
 5. **Composition over inheritance** — settings screen is plain C structs side by side.
 6. **Snapshot tests** — render output bit-rots fastest without goldens.

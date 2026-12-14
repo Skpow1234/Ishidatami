@@ -176,7 +176,7 @@ int ishidatami_list_view(const IshidatamiList *l, int x, int y, int w, int h,
             if (is_cursor) {
                 style = l->focused ? l->cursor_style : l->blur_style;
             }
-            rc = ishi_row_seg(&r, is_cursor ? "> " : "  ", text, NULL, -1, 1, style);
+            rc = ishi_row_seg(&r, is_cursor ? "> " : "  ", text, NULL, -1, 1, l->ellipsis, style);
             if (rc < 0) {
                 if (dst != NULL) {
                     dst[0] = '\0';

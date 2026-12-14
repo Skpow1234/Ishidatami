@@ -8,7 +8,8 @@
  * API status: experimental until v1.0.0 (see docs/contract.md).
  *
  * v0.1.0 (M0): list and confirm.
- * M1 (unreleased, target v0.2.0): input and viewport.
+ * v0.2.0 (M1): input and viewport.
+ * v0.2.1: clipping and colour degrading by Irodori >= v0.2.0 (truncate / pad / fit / degrade), optional ellipsis.
  */
 #ifndef ISHIDATAMI_ISHIDATAMI_H
 #define ISHIDATAMI_ISHIDATAMI_H
@@ -20,7 +21,7 @@ extern "C" {
 /* Keep in sync with project(Ishidatami VERSION ...) in CMakeLists.txt (checked at configure time). */
 #define ISHIDATAMI_VERSION_MAJOR 0
 #define ISHIDATAMI_VERSION_MINOR 2
-#define ISHIDATAMI_VERSION_PATCH 0
+#define ISHIDATAMI_VERSION_PATCH 1
 
 /* Largest region (columns / rows) a widget view accepts; larger values are ISHIDATAMI_ERR_ARG. */
 #define ISHIDATAMI_MAX_VIEW_WIDTH  1024

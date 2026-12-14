@@ -37,6 +37,7 @@ typedef struct {
     const char *no_label;     /* borrowed; "No" after init */
     bool default_yes;         /* the choice highlighted at init / reset */
     bool choice_yes;          /* the choice currently highlighted */
+    const char *ellipsis;     /* borrowed; shown where the prompt is cut off; NULL / "" (the default) = hard cut */
     IshidatamiConfirmResult result;
     bool focused;             /* only a focused confirm reacts to keys */
     IrodoriStyle prompt_style;
@@ -74,8 +75,9 @@ IshidatamiConfirmEvent ishidatami_confirm_update(IshidatamiConfirm *c, const Cha
  * Row 0 is the prompt, row 1 the buttons "[Yes]  No " (the highlighted one in brackets
  * and styled), further rows are blank. With h == 1 the prompt and buttons share the row.
  * Same output rules as ishidatami_list_view: absolute row addressing, every row padded to
- * `w` columns, clipping by display width, size query with dst == NULL / dst_sz == 0,
- * all-or-nothing, w == 0 or h == 0 returns 0.
+ * `w` columns, clipping by display width (irodori_truncate; a cut prompt ends in `ellipsis`
+ * when set), size query with dst == NULL / dst_sz == 0, all-or-nothing, w == 0 or h == 0
+ * returns 0.
  */
 int ishidatami_confirm_view(const IshidatamiConfirm *c, int x, int y, int w, int h,
                             irodori_color_level level, char *dst, size_t dst_sz);

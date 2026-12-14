@@ -35,6 +35,8 @@ ishidatami_add_unit_test(test_input_view)
 ishidatami_add_unit_test(test_viewport_update)
 ishidatami_add_unit_test(test_viewport_view)
 ishidatami_add_unit_test(test_clip)
+ishidatami_add_unit_test(test_fit)
+ishidatami_add_unit_test(test_degrade)
 ishidatami_add_unit_test(test_golden)
 
 # POSIX pseudo-terminal integration tests. Linux only; there is no automated Windows console test.

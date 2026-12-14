@@ -3,7 +3,8 @@
 What Ishidatami promises to code that includes it. Derived from the layout and API
 sketch in [architecture.md](architecture.md); the additions and deviations made for
 v0.1.0 are listed under [Decisions (made in M0)](#decisions-made-in-m0), those for v0.2.0
-under [Decisions (made in M1)](#decisions-made-in-m1).
+under [Decisions (made in M1)](#decisions-made-in-m1), those for v0.2.1 (Irodori v0.2.0) under
+[Decisions (made in v0.2.1)](#decisions-made-in-v021).
 
 ## Public headers
 
@@ -12,8 +13,8 @@ under [Decisions (made in M1)](#decisions-made-in-m1).
 | `ishidatami/ishidatami.h` | Core header: `ISHIDATAMI_VERSION_*`, view limits (`ISHIDATAMI_MAX_VIEW_WIDTH` / `_HEIGHT` / `_COORD`), `IshidatamiError`. Does **not** include the widgets | experimental | v0.1.0 |
 | `ishidatami/list.h` | List widget: vertical selection (`IshidatamiList`, `ishidatami_list_init` / `_set_height` / `_update` / `_view`) | experimental | v0.1.0 |
 | `ishidatami/confirm.h` | Confirm widget: modal yes/no (`IshidatamiConfirm`, `ishidatami_confirm_init` / `_reset` / `_update` / `_view`) | experimental | v0.1.0 |
-| `ishidatami/input.h` | Input widget: single-line UTF-8 text in a caller buffer (`IshidatamiInput`, `ishidatami_input_init` / `_set_width` / `_set_text` / `_update` / `_view`) | experimental | implemented (M1, unreleased; target v0.2.0) |
-| `ishidatami/viewport.h` | Viewport widget: scrollable multi-line text (`IshidatamiViewport`, `ishidatami_viewport_init` / `_set_text` / `_set_size` / `_scroll_to` / `_update` / `_view`) | experimental | implemented (M1, unreleased; target v0.2.0) |
+| `ishidatami/input.h` | Input widget: single-line UTF-8 text in a caller buffer (`IshidatamiInput`, `ishidatami_input_init` / `_set_width` / `_set_text` / `_update` / `_view`) | experimental | v0.2.0 |
+| `ishidatami/viewport.h` | Viewport widget: scrollable multi-line text (`IshidatamiViewport`, `ishidatami_viewport_init` / `_set_text` / `_set_size` / `_scroll_to` / `_update` / `_view`) | experimental | v0.2.0 |
 | `ishidatami/progress.h` | Progress widget: determinate bar + indeterminate spinner (tick-driven) | experimental | planned (M2) |
 
 Each widget follows the same `update` / `view` pattern as the list. Include the
@@ -26,7 +27,9 @@ installed.
 ## Versioning
 
 - Tag scheme (same in every Foundation repo): M0 -> `v0.1.0`, M1 -> `v0.2.0`,
-  M2 -> `v0.3.0`, M3 -> `v0.4.0`.
+  M2 -> `v0.3.0`, M3 -> `v0.4.0`. A change between milestones that adds no milestone feature and
+  breaks nothing (a dependency bump, an internal swap) is a patch tag (`v0.2.1`, see
+  [Decisions (made in v0.2.1)](#decisions-made-in-v021)).
 - **0.x policy:** all releases before 1.0.0 are 0.x; a minor bump MAY break the API.
 - **v1.0.0** = the success metrics in [milestones.md](milestones.md) are met and this
   contract is declared stable.
@@ -142,7 +145,7 @@ Made while implementing M0 (v0.1.0); all of them stay `experimental` and may cha
   characters (C0, DEL, C1) are dropped so embedded escape sequences stay inert, and each
   invalid UTF-8 byte is shown as U+FFFD (1 column, as Irodori counts it). In M1 the
   hand-written clip can be replaced by `irodori_truncate` (tracked in Open items); the
-  Requires table stays at Irodori >= v0.1.0 for M0.
+  Requires table stays at Irodori >= v0.1.0 for M0. *(Superseded in v0.2.1: the clip is now Irodori's, see [Decisions (made in v0.2.1)](#decisions-made-in-v021).)*
 - **Region reporting (Open item 1, partly decided).** The caller passes `(x, y, w, h)` to
   `view`, so it already knows the rectangle a widget occupies; v0.1.0 adds **no**
   reporting hook. Whether one is needed stays open (see Open items).
@@ -171,8 +174,9 @@ Made while implementing M0 (v0.1.0); all of them stay `experimental` and may cha
 - **Styles.** Defaults: list cursor row = reverse + ANSI cyan (blur: dim), confirm prompt =
   bold, highlighted button = `[Label]` in reverse + cyan (blur: dim). At
   `IRODORI_COLOR_NONE` Irodori emits no escapes, so the markers (`> ` and `[ ]`) carry the
-  information. Irodori v0.1.0 does not degrade colours: a style colour the level cannot
-  express is omitted.
+  information. *(M0 wording, superseded in v0.2.1: Irodori v0.1.0 did not degrade colours and
+  omitted a colour the level could not express; since Irodori v0.2.0 `irodori_render` degrades
+  the style, see [Decisions (made in v0.2.1)](#decisions-made-in-v021).)*
 - **Dependencies in CMake.** `cmake/Dependencies.cmake` declares and makes available
   **Irodori first, then Chakai**. FetchContent keeps the first declaration of a name, so
   Ishidatami's `IRODORI_TAG` wins and Chakai's own (also `v0.1.0`) declaration is ignored;
@@ -182,7 +186,7 @@ Made while implementing M0 (v0.1.0); all of them stay `experimental` and may cha
 
 ## Decisions (made in M1)
 
-Made while implementing M1 (target tag v0.2.0, not tagged yet); all stay `experimental`.
+Made while implementing M1 (tag v0.2.0); all stay `experimental`.
 They follow the M0 design: retained struct, pure `update(state, ChakaiMsg)` returning an event,
 `view(state, x, y, w, h, level, dst, dst_sz)` into a caller buffer (size query, all-or-nothing,
 every row addressed absolutely and padded to `w`), width-correct clipping over `irodori_width`,
@@ -286,27 +290,97 @@ sanitized text, no hidden global state and no I/O. Everything under "Decisions (
   (and vanish with it when it scrolls out), control characters are dropped (TAB and CR too: the
   viewport does not expand tabs), invalid bytes become U+FFFD. The list, confirm, input and
   viewport share this code, so they clip identically (`test_clip`).
-- **Irodori truncate (Open item 4) stays open.** Irodori v0.2.0 is not tagged, so M1 keeps the
-  local clip and the pin at Irodori v0.1.0.
+- **Irodori truncate (Open item 4) stayed open in v0.2.0.** Irodori v0.2.0 was not tagged yet, so M1
+  kept the local clip and the pin at Irodori v0.1.0. *(Resolved in v0.2.1.)*
 - **Version bump.** Input and viewport are developed under `project(VERSION 0.1.0)` /
   `ISHIDATAMI_VERSION_* = 0.1.0`; the bump to 0.2.0 (CMake and header together, the configure
   check and `test_version` enforce that they agree) belongs in the release change that also
   turns `## [Unreleased]` into `## [0.2.0]` and is tagged `v0.2.0`.
+
+---
+
+## Decisions (made in v0.2.1)
+
+Made while adopting Irodori v0.2.0 (target tag v0.2.1); all stay `experimental`. Everything under
+"Decisions (made in M0)" and "(made in M1)" applies unchanged unless it says "superseded" below.
+
+- **Version: v0.2.1, not v0.3.0.** The tag scheme above ties every minor to a milestone (M2 =
+  v0.3.0 is the progress widget), and this change is not a milestone: it swaps the clipping
+  implementation, raises the minimum Irodori, and adds one optional field per widget. The 0.x
+  policy allows a minor bump to break, but nothing here has to: with the new `ellipsis` field left
+  at `NULL`, every existing golden is byte-identical (see "Behaviour changes"). So it is a patch
+  tag, `v0.2.1`. A consumer of v0.2.1 needs Irodori >= v0.2.0 (the dependency bump), noted in the
+  Compatibility table. `project(VERSION)` and `ISHIDATAMI_VERSION_*` are prepared at 0.2.1 in the
+  same change, the way M0 and M1 did it in their release changes.
+- **Irodori pin is v0.2.0.** `IRODORI_TAG` moves to `v0.2.0` (still declared first, so it wins over
+  Chakai's own declaration of Irodori v0.1.0; Irodori v0.2.0 only adds API, so Chakai v0.2.0 builds
+  against it unchanged).
+- **What Irodori now does (superseded: "Clipping approach" of M0 and "Clipping at both edges" of
+  M1).** The right-edge cut of every row is `irodori_truncate` (rows without padding),
+  `irodori_fit` (viewport / input rows that are padded to exactly the available width) or
+  `irodori_pad` (list / confirm rows: prefix + cut text + suffix, padded to the width), all
+  `IRODORI_ALIGN_LEFT`. Irodori never splits a UTF-8 sequence, a wide character, a base character
+  with its combining marks, a ZWJ sequence, an emoji with a skin-tone modifier or a regional-indicator
+  flag pair. `src/internal.h` no longer measures characters to decide where to cut.
+- **What stays local, and why.** `ishi_sanitize()` in `src/internal.h` runs before Irodori and
+  does what Irodori deliberately does not: it drops control characters (C0, DEL, C1; Irodori keeps
+  them and treats ESC sequences as zero-width escapes, so text could otherwise inject escape
+  sequences), replaces each invalid UTF-8 byte with U+FFFD (Irodori copies invalid bytes verbatim),
+  and skips the leading columns of the viewport's horizontal scroll (Irodori only cuts at the right
+  edge); a wide character cut by the left edge becomes blanks and the marks of a skipped or
+  half-hidden base go with it. It also stops after `max_cols + 1` columns, so a very long line is
+  never copied whole. `ishi_span_cols()` (caret and scroll arithmetic) stays local too: it counts
+  the same columns as the sanitizer.
+- **Left edge is per character.** Because the left skip is local, scrolling the viewport into a
+  ZWJ sequence shows the rest of it (the man scrolled out of "man ZWJ woman" leaves the woman); only
+  the right edge is cluster-aware. `test_clip` pins this.
+- **Ellipsis (new, optional).** `IshidatamiList.ellipsis` and `IshidatamiConfirm.ellipsis`
+  (`const char *`, borrowed, `NULL` by default = the hard cut of v0.1.0 / v0.2.0). When set, an item
+  (list) or prompt (confirm) that does not fit ends in it, and the ellipsis counts against the width
+  (Irodori's rule: text that fits is never touched; otherwise the longest run of units that fits in
+  `width - ellipsis width` is kept). It is sanitized like text and limited to 16 columns. An ellipsis
+  wider than the room shows only the part that fits (Irodori's choice, kept; Irodori lists
+  "ellipsis vs error" as open). The list's marker (`"> "`) and the confirm buttons are never cut by
+  the ellipsis. The viewport and the input have **no** ellipsis: a scrolled line shows the rest when
+  scrolled, and the input's caret window must show real text.
+- **Behaviour changes (all documented improvements, none in an existing golden).** (1) Clusters:
+  a skin-tone emoji, a ZWJ sequence or a flag that does not fit is dropped whole and padded; the old
+  per-character clip showed the bare base (or half the sequence). (2) The marks of a base character
+  cut by the viewport's left edge no longer land on the blank that replaces it. (3) Styled output at
+  16 / 256 colours no longer omits RGB colours: `irodori_render` degrades the style to the level
+  (see next item). Differential check against the previous clip: 20,000 random strings (ASCII, CJK,
+  combining marks, controls, invalid bytes, emoji, U+2026) through list, confirm, viewport and input at
+  every colour level and random widths gave identical output except the 63 viewport rows of (2).
+- **Colour degrading.** Replaces M0's "Irodori v0.1.0 does not degrade colours: a style colour the
+  level cannot express is omitted" (see Styles). `irodori_render` calls `irodori_degrade` itself,
+  so the widgets do not: RGB at 256 colours becomes the nearest palette index, RGB / indexed 16..255
+  at 16 colours the nearest base colour, `IRODORI_COLOR_NONE` drops all colour and attributes; indexed
+  0..15 are unchanged. The `test_list_view` golden that said "no degrade in Irodori v0.1.0: rgb
+  omitted" now expects `ESC[1;30m` at 16 colours (rgb(1,2,3) is nearest to black) and
+  `ESC[1;38;5;16m` at 256. `test_degrade` checks every widget.
+- **Not verified.** Native Windows / MSVC unit tests run only in CI; no real terminal emulator was
+  used (the pty tests drive the demos through a pseudo-terminal, and they do not use an ellipsis
+  or degraded colours); the 16-colour result depends on the terminal theme (Irodori assumes the xterm
+  default palette); Unicode behaviour is Irodori's (width tables of Unicode 14, "narrow" ambiguous
+  width, no grapheme rules beyond the units listed above).
+
 ---
 
 ## Compatibility
-
 Mirrors the Requires table in [relations.md](relations.md#requires).
 
 | Ishidatami | Chakai | Irodori |
 |------------|--------|---------|
 | v0.1.0 (M0) | >= v0.1.0 | >= v0.1.0 |
-| v0.2.0 (M1) | >= v0.2.0 | >= v0.1.0 (a truncate swap would need >= v0.2.0, see Open items) |
+| v0.2.0 (M1) | >= v0.2.0 | >= v0.1.0 |
+| v0.2.1 | >= v0.2.0 | >= v0.2.0 (truncate / pad / fit, colour degrading) |
 | v0.3.0 (M2) | >= v0.2.0 (tick commands) | >= v0.2.0 |
 | v0.4.0 (M3) | >= v0.2.0 | >= v0.2.0 |
 
-M0 was built and tested against Chakai v0.1.0 and Irodori v0.1.0 exactly. M1 is built and tested
-against Chakai v0.2.0 and Irodori v0.1.0 exactly (Kuchi v0.1.0 through Chakai).
+M0 was built and tested against Chakai v0.1.0 and Irodori v0.1.0 exactly. M1 (v0.2.0) was built and tested
+against Chakai v0.2.0 and Irodori v0.1.0 exactly (Kuchi v0.1.0 through Chakai). v0.2.1 is built and tested against
+Chakai v0.2.0 and Irodori v0.2.0 exactly (Kuchi v0.1.0 through Chakai); Chakai v0.2.0 itself declares Irodori
+v0.1.0, and Ishidatami's pin is the one used.
 
 Release notes: see [CHANGELOG.md](../CHANGELOG.md).
 
@@ -328,11 +402,13 @@ Not decided yet; flagged here, not resolved:
    an `irodori_color_level` argument rather than a `ChakaiView *`; whether a convenience
    overload that reads the level from the view is wanted (it would make the widgets link
    Chakai's runtime, see item 5) is undecided.
-4. **Irodori truncate / pad.** Still open after M1. Irodori v0.2.0 is not tagged, so the local
-   clip is kept. Whether to swap it for `irodori_truncate` / `irodori_pad` (or only check it
-   against them in tests), and whether the ambiguous-width / emoji-sequence differences between
-   the local per-character clip and Irodori's matter, is undecided. The M1 checklist item
-   "Clip + Irodori truncate verified" stays unticked until then.5. **Appending directly to a `ChakaiView`.** M0 renders to a caller buffer. A helper that
+4. **Irodori truncate / pad.** *Decided in v0.2.1* (see [Decisions (made in v0.2.1)](#decisions-made-in-v021)):
+   the right edge is cut by `irodori_truncate` / `irodori_fit` / `irodori_pad`; sanitizing and the
+   viewport's left skip stay local. Still open: whether the left edge should become cluster-aware
+   (needs either an Irodori "skip columns" function or a local cluster scan), an ellipsis for the
+   viewport / input (none today, by design), and whether a *default* ellipsis (instead of the hard
+   cut) is wanted before v1.0.0 (a default would change every long-item golden).
+5. **Appending directly to a `ChakaiView`.** M0 renders to a caller buffer. A helper that
    appends straight to a `ChakaiView *` (saving the app's scratch buffer) is possible but
    would make the widgets link Chakai's runtime in unit tests; undecided.
 6. **Mouse.** Optional per the widget contract; not part of the MVP contract.

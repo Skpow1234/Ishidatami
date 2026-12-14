@@ -21,9 +21,9 @@ TEST(macros_are_usable_in_constant_expressions)
 
 TEST(upstream_headers_meet_the_minimum)
 {
-    /* Requires table: Chakai >= v0.2.0, Irodori >= v0.1.0. */
+    /* Requires table: Chakai >= v0.2.0, Irodori >= v0.2.0 (truncate / pad / fit / degrade). */
     IT_CHECK(CHAKAI_VERSION_MAJOR > 0 || CHAKAI_VERSION_MINOR >= 2);
-    IT_CHECK(IRODORI_VERSION_MAJOR > 0 || IRODORI_VERSION_MINOR >= 1);
+    IT_CHECK(IRODORI_VERSION_MAJOR > 0 || IRODORI_VERSION_MINOR >= 2);
 }
 
 TEST(error_codes_are_negative_and_distinct)

@@ -11,7 +11,7 @@
 # (Ishidatami never uses it directly), so Chakai's KUCHI_TAG applies.
 include(FetchContent)
 
-set(IRODORI_TAG "v0.1.0" CACHE STRING "Irodori git tag to fetch (use a vX.Y.Z tag once released)")
+set(IRODORI_TAG "v0.2.0" CACHE STRING "Irodori git tag to fetch (use a vX.Y.Z tag once released)")
 FetchContent_Declare(irodori
   GIT_REPOSITORY https://github.com/Skpow1234/Irodori.git
   GIT_TAG        ${IRODORI_TAG})

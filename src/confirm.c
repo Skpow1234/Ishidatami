@@ -101,16 +101,16 @@ static int confirm_buttons(IshiRow *r, const IshidatamiConfirm *c)
 {
     IrodoriStyle on = c->focused ? c->active_style : c->blur_style;
     int rc = ishi_row_seg(r, c->choice_yes ? "[" : " ", c->yes_label, c->choice_yes ? "]" : " ", -1, 0,
-                          c->choice_yes ? on : c->idle_style);
+                          NULL, c->choice_yes ? on : c->idle_style);
 
     if (rc < 0) {
         return rc;
     }
-    rc = ishi_row_seg(r, "  ", NULL, NULL, -1, 0, irodori_style_plain());
+    rc = ishi_row_seg(r, "  ", NULL, NULL, -1, 0, NULL, irodori_style_plain());
     if (rc < 0) {
         return rc;
     }
-    return ishi_row_seg(r, c->choice_yes ? " " : "[", c->no_label, c->choice_yes ? " " : "]", -1, 0,
+    return ishi_row_seg(r, c->choice_yes ? " " : "[", c->no_label, c->choice_yes ? " " : "]", -1, 0, NULL,
                         c->choice_yes ? c->idle_style : on);
 }
 
@@ -147,18 +147,18 @@ int ishidatami_confirm_view(const IshidatamiConfirm *c, int x, int y, int w, int
             int prompt_cols = w - confirm_buttons_cols(c) - 1;
 
             if (prompt_cols >= 1) {
-                rc = ishi_row_seg(&r, NULL, c->prompt, NULL, prompt_cols, 0, c->prompt_style);
+                rc = ishi_row_seg(&r, NULL, c->prompt, NULL, prompt_cols, 0, c->ellipsis, c->prompt_style);
                 if (rc >= 0) {
-                    rc = ishi_row_seg(&r, " ", NULL, NULL, -1, 0, irodori_style_plain());
+                    rc = ishi_row_seg(&r, " ", NULL, NULL, -1, 0, NULL, irodori_style_plain());
                 }
                 if (rc >= 0) {
                     rc = confirm_buttons(&r, c);
                 }
             } else {
-                rc = ishi_row_seg(&r, NULL, c->prompt, NULL, -1, 1, c->prompt_style);
+                rc = ishi_row_seg(&r, NULL, c->prompt, NULL, -1, 1, c->ellipsis, c->prompt_style);
             }
         } else if (row == 0) {
-            rc = ishi_row_seg(&r, NULL, c->prompt, NULL, -1, 1, c->prompt_style);
+            rc = ishi_row_seg(&r, NULL, c->prompt, NULL, -1, 1, c->ellipsis, c->prompt_style);
         } else if (row == 1) {
             rc = confirm_buttons(&r, c);
         }

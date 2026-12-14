@@ -292,6 +292,34 @@ TEST(a_very_long_line_is_clipped_without_overflowing_internal_buffers)
     IT_CHECK_EQ(columns(row), 40);
 }
 
+/* Regression: the marks of a base character cut by the left edge used to stay behind and land on
+ * the blank that replaces it. */
+TEST(marks_of_a_half_hidden_wide_character_are_dropped_with_it)
+{
+    static const char text[] = NICHI ACUTE "ab";
+    char row[512];
+
+    viewport_row(text, 1, 3, row, sizeof row); /* the right half of the wide character is a blank */
+    IT_CHECK_STR(row, " ab");
+    IT_CHECK(strstr(row, ACUTE) == NULL);
+    viewport_row(text, 2, 2, row, sizeof row);
+    IT_CHECK_STR(row, "ab");
+    viewport_row(text, 0, 5, row, sizeof row); /* not scrolled: the mark stays with its base */
+    IT_CHECK_STR(row, NICHI ACUTE "ab ");
+}
+
+/* The left edge is per character (Irodori only cuts the right edge): scrolling into a ZWJ
+ * sequence shows the rest of it. Documented limitation, see docs/contract.md. */
+TEST(the_left_edge_is_per_character_for_zwj_sequences)
+{
+    static const char text[] = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9" "x"; /* man ZWJ woman, x */
+    char row[512];
+
+    viewport_row(text, 0, 5, row, sizeof row); /* whole sequence (4 columns) + x */
+    IT_CHECK_STR(row, "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9" "x");
+    viewport_row(text, 2, 3, row, sizeof row); /* the man scrolled out: the woman and x are left */
+    IT_CHECK_STR(row, "\xF0\x9F\x91\xA9" "x"); /* the ZWJ (zero width) went with the man */
+}
 int main(int argc, char **argv)
 {
     static const it_case cases[] = {
@@ -304,6 +332,8 @@ int main(int argc, char **argv)
         IT_CASE(all_widgets_sanitize_text_the_same_way),
         IT_CASE(the_maximum_region_width_clips_and_pads_exactly),
         IT_CASE(a_very_long_line_is_clipped_without_overflowing_internal_buffers),
+        IT_CASE(marks_of_a_half_hidden_wide_character_are_dropped_with_it),
+        IT_CASE(the_left_edge_is_per_character_for_zwj_sequences),
     };
     return it_main("test_clip", cases, sizeof cases / sizeof cases[0], argc, argv);
 }

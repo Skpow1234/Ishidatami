@@ -6,6 +6,45 @@ All notable changes to this project are documented here, in the style of
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
+Adopts Irodori v0.2.0. Version decision: a patch tag, not v0.3.0 (the contract ties minors to
+milestones and nothing here breaks existing output; see
+[docs/contract.md](docs/contract.md#decisions-made-in-v021)). `project(VERSION)` and
+`ISHIDATAMI_VERSION_*` are 0.2.1.
+
+- Dependencies: `IRODORI_TAG` is now `v0.2.0` (still declared first, so it wins over Chakai's own
+  declaration); the Requires tables in the README and `docs/` say Irodori >= v0.2.0. Chakai stays at
+  `v0.2.0`.
+- Clipping: the right-edge cut of every row (list items, confirm prompt, input, viewport) is now
+  `irodori_truncate` / `irodori_fit` / `irodori_pad` instead of the per-character clip in
+  `src/internal.h`, so a skin-tone emoji, a ZWJ sequence or a flag pair is cut whole or not at all.
+  Kept local, because Irodori does not do them: sanitizing (control characters dropped, invalid
+  bytes shown as U+FFFD) and skipping leading columns for the viewport's horizontal scroll (this
+  left edge stays per character, a wide character cut by it becomes blanks). Every existing golden
+  is byte-identical except the one below.
+- New: optional ellipsis. `IshidatamiList.ellipsis` and `IshidatamiConfirm.ellipsis` (`NULL` by
+  default = the hard cut of 0.2.0): an item / prompt that does not fit ends in it, counted against the
+  width (at most 16 columns of it are used, sanitized like text; one wider than the room shows only the
+  part that fits). The viewport and input have none.
+- Colours: styled output at 16 / 256 colours no longer omits RGB styles; `irodori_render` degrades the
+  style to the level (the widgets do not degrade by hand). The `test_list_view` golden "no degrade in
+  Irodori v0.1.0: rgb omitted" now expects `ESC[1;30m` at 16 colours (was `ESC[1m`) and `ESC[1;38;5;16m` at
+  256, and is renamed `custom_styles_are_used_and_degraded_to_the_level`.
+- Fix: the zero-width marks of a character cut by the viewport's left edge no longer stay behind on the
+  blank that replaces it (regression test in `test_clip`).
+- Tests: 31 new unit cases (216 in total): `test_fit` (20: ellipsis, wide characters / combining marks /
+  ZWJ / skin tone / flags at the boundary, exact-width rows, rows compared with `irodori_fit` called
+  directly for 4 texts x 4 ellipses x 24 widths, confirm one- and two-row layouts), `test_degrade` (9:
+  RGB and indexed colours at 16 / 256 / none through list, confirm, input and viewport) and 2 in
+  `test_clip`; `test_version` now requires Irodori >= 0.2. The 10 pty integration cases are unchanged.
+- Verified on Linux (gcc 15, Podman): Debug with `-Werror`, Release and ASan + UBSan, the integration
+  cases repeated 15 times per build; plus a one-off differential run against the 0.2.0 clip (20,000
+  random strings, four widgets, random widths and levels: identical output except the 63 viewport rows
+  fixed above). NOT verified: native Windows / MSVC (CI only), real terminal emulators.
+- Docs: contract (new "Decisions (made in v0.2.1)", Compatibility, Open item 4), milestones (the M1 item
+  "Clip + Irodori truncate verified" is ticked), relations, development, architecture, README.
+
 ## [0.2.0] - 2026-12-14
 
 Work towards 0.2.0 (M1, input + viewport). `project(VERSION)` and `ISHIDATAMI_VERSION_*` are still

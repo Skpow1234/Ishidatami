@@ -38,6 +38,7 @@ typedef struct {
     int  height;              /* visible rows, used to keep the cursor in view; 0 = unknown */
     bool focused;             /* only a focused list reacts to keys */
     bool wrap;                /* Up on the first / Down on the last item wraps around */
+    const char *ellipsis;     /* borrowed; shown where an item is cut off ("..." or U+2026); NULL / "" = hard cut */
     IrodoriStyle item_style;
     IrodoriStyle cursor_style; /* cursor row while focused */
     IrodoriStyle blur_style;   /* cursor row while not focused */
@@ -75,7 +76,9 @@ IshidatamiListEvent ishidatami_list_update(IshidatamiList *l, const ChakaiMsg *m
  * (0-based screen coordinates). Every row of the region is addressed with an absolute
  * cursor move (ESC[row;colH) and padded with spaces to `w` columns, so stale cells are
  * overwritten; nothing is written outside the region. The cursor row starts with "> ".
- * Item text is clipped by display width (never inside a character) and control
+ * Item text is cut to the room left of the marker by irodori_truncate (display width, never
+ * inside a character or cluster); with `ellipsis` set (default NULL = hard cut) the cut is
+ * marked, the ellipsis counting against the width (at most 16 columns of it are used). Control
  * characters are dropped.
  *
  * Output goes to `dst` (`dst_sz` bytes, NUL-terminated on success). Size query:

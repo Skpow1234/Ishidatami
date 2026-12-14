@@ -1,10 +1,12 @@
 /*
  * Internal helpers shared by the widgets (not installed, not part of the API):
- * bounded output, UTF-8 sanitizing / width-correct clipping, row building, scrolling.
+ * bounded output, UTF-8 sanitizing, width-correct clipping, row building, scrolling.
  *
  * Header-only (static inline) on purpose: one source file per widget.
- * Irodori v0.1.0 has no truncate / pad (they arrive with an Irodori v0.2.0 tag), so clipping
- * by display width is done here with irodori_width() per character.
+ * Clipping by display width is done by Irodori >= v0.2.0 (irodori_truncate / irodori_fit /
+ * irodori_pad: never splits a character or cluster, ellipsis, exact padding). What stays local
+ * is what Irodori does not do: sanitizing (controls dropped, invalid bytes -> U+FFFD) and
+ * skipping leading columns for the viewport's horizontal scroll, see ishi_sanitize().
  */
 #ifndef ISHIDATAMI_INTERNAL_H
 #define ISHIDATAMI_INTERNAL_H
@@ -21,7 +23,10 @@
 
 /* Bytes of a clipped row: at most 3 bytes per column, plus up to one row of padding. */
 #define ISHI_CLIP_CAP (3 * (size_t)ISHIDATAMI_MAX_VIEW_WIDTH + 8)
-#define ISHI_ROW_BUF  (ISHI_CLIP_CAP + (size_t)ISHIDATAMI_MAX_VIEW_WIDTH + 8)
+/* Longest ellipsis (in columns) the widgets use; a longer one is cut to this. */
+#define ISHI_ELLIPSIS_COLS 16
+#define ISHI_ELLIPSIS_CAP  (4 * (size_t)ISHI_ELLIPSIS_COLS + 8)
+#define ISHI_ROW_BUF  (ISHI_CLIP_CAP + ISHI_ELLIPSIS_CAP + (size_t)ISHIDATAMI_MAX_VIEW_WIDTH + 8)
 #define ISHI_SGR_SLACK 128
 
 /* ---- bounded, all-or-nothing output --------------------------------------------------- */
@@ -128,13 +133,6 @@ static inline size_t ishi_utf8_next(const char *s, uint32_t *cp)
     return 1;
 }
 
-/*
- * Copy `text` into buf (NUL-terminated, at most cap-1 bytes) keeping at most max_cols
- * display columns. A character that does not fit is not copied (nor anything after it).
- * Control characters (C0, DEL, C1) are dropped so item text cannot inject escape
- * sequences; each invalid UTF-8 byte becomes U+FFFD (1 column, like Irodori counts it).
- * Returns the bytes written; *cols_out (may be NULL) gets the columns used.
- */
 /* True for the code points that are never shown (C0, DEL, C1). */
 static inline int ishi_is_control(uint32_t cp)
 {
@@ -158,36 +156,42 @@ static inline int ishi_cp_cols(uint32_t cp, const char *seq, size_t n)
 }
 
 /*
- * Clip a span of `text` (at most `n` bytes, and never past the NUL; n == SIZE_MAX means "up to the
- * NUL") into buf (NUL-terminated, at most cap-1 bytes): the first `skip_cols` display columns are
- * skipped, then at most `max_cols` columns are kept. A wide character cut by the skip boundary is
- * replaced by the spaces for its visible columns; a character that does not fit on the right is
- * not copied (nor anything after it). Zero-width marks stay with the character before them.
- * Control characters (C0, DEL, C1) are dropped so text cannot inject escape sequences; each
- * invalid UTF-8 byte becomes U+FFFD (1 column, like Irodori counts it).
- * Returns the bytes written; *cols_out (may be NULL) gets the columns used.
+ * Sanitize a span of `text` into buf (NUL-terminated, at most cap-1 bytes). This is the part of
+ * the old clip that Irodori deliberately does not do, so it stays local:
+ *
+ *  - Control characters (C0, DEL, C1) are dropped: Irodori keeps them (and treats ESC sequences
+ *    as zero-width escapes), but item / prompt / buffer text must stay inert.
+ *  - Each invalid UTF-8 byte becomes U+FFFD (1 column), so what is handed to Irodori is valid
+ *    UTF-8 and every column count agrees with irodori_width.
+ *  - The first `skip_cols` display columns are skipped (viewport horizontal scroll). Irodori
+ *    cuts only at the right edge. A wide character cut by the skip boundary becomes blanks for
+ *    its visible columns; the zero-width marks of a skipped (or half-skipped) base go with it.
+ *
+ * `n` limits the span in bytes (SIZE_MAX = up to the NUL; a sequence cut by `n` is invalid).
+ * Copying stops once `keep_cols` columns are in buf: with strict == 0 the character that crosses
+ * the limit is still copied (callers pass max_cols + 1, so Irodori sees that the text does not
+ * fit and cuts it itself; this keeps the work bounded for very long lines), with strict != 0 a
+ * character that would cross it is not copied. Returns the bytes written.
  */
-static inline size_t ishi_clip_span(const char *text, size_t n, int skip_cols, int max_cols, char *buf,
-                                    size_t cap, int *cols_out)
+static inline size_t ishi_sanitize(const char *text, size_t n, int skip_cols, int keep_cols, int strict,
+                                   char *buf, size_t cap)
 {
     size_t len = 0;
     int used = 0;
-    int pos = 0; /* columns of the (sanitized) span consumed so far, including the skipped ones */
+    int pos = 0;         /* columns of the sanitized span consumed so far, including the skipped ones */
+    int straddled = 0;   /* the last base character was cut by the left edge */
 
-    if (cols_out != NULL) {
-        *cols_out = 0;
-    }
     if (cap == 0) {
         return 0;
     }
     buf[0] = '\0';
-    if (text == NULL || max_cols <= 0) {
+    if (text == NULL || keep_cols <= 0) {
         return 0;
     }
     if (skip_cols < 0) {
         skip_cols = 0;
     }
-    while (n > 0 && *text != '\0') {
+    while (n > 0 && *text != '\0' && used < keep_cols) {
         uint32_t cp;
         const char *seq = text;
         size_t k = ishi_utf8_next(text, &cp);
@@ -203,9 +207,12 @@ static inline size_t ishi_clip_span(const char *text, size_t n, int skip_cols, i
             seq = "\xEF\xBF\xBD";
             k = 3;
         }
-        wcp = ishi_cp_cols(cp, seq, k);
         if (ishi_is_control(cp)) {
             continue;
+        }
+        wcp = ishi_cp_cols(cp, seq, k);
+        if (wcp == 0 && straddled) {
+            continue; /* a mark of the half-hidden base */
         }
         if (skip_cols > 0 && pos + wcp <= skip_cols) {
             pos += wcp; /* wholly left of the visible part */
@@ -214,8 +221,8 @@ static inline size_t ishi_clip_span(const char *text, size_t n, int skip_cols, i
         if (pos < skip_cols) { /* straddles the left edge: show its right part as blanks */
             int vis = pos + wcp - skip_cols;
 
-            if (vis > max_cols - used) {
-                vis = max_cols - used;
+            if (vis > keep_cols - used) {
+                vis = keep_cols - used;
             }
             if (len + (size_t)vis + 1 > cap) {
                 break;
@@ -224,31 +231,75 @@ static inline size_t ishi_clip_span(const char *text, size_t n, int skip_cols, i
             len += (size_t)vis;
             used += vis;
             pos += wcp;
+            straddled = 1;
             continue;
         }
-        if (used + wcp > max_cols || len + k + 1 > cap) {
+        if ((strict && used + wcp > keep_cols) || len + k + 1 > cap) {
             break;
         }
         memcpy(buf + len, seq, k);
         len += k;
         used += wcp;
         pos += wcp;
+        if (wcp > 0) {
+            straddled = 0;
+        }
     }
     buf[len] = '\0';
-    if (cols_out != NULL) {
-        *cols_out = used;
-    }
     return len;
 }
 
-/* ishi_clip_span over a NUL-terminated string, no columns skipped. */
-static inline size_t ishi_clip(const char *text, int max_cols, char *buf, size_t cap, int *cols_out)
+/*
+ * Cut a span of `text` (see ishi_sanitize; skip_cols columns skipped first) to `max_cols` columns
+ * with Irodori and write it to dst. With fit == 0 the result is irodori_truncate'd: at most
+ * max_cols columns, `ellipsis` (NULL or "" = hard cut) replacing what was cut off, a character
+ * that does not fit is dropped whole (the result can be a column narrower). With fit != 0 it is
+ * irodori_fit'ted: exactly max_cols columns, spare columns padded with blanks.
+ * Returns the bytes written and sets *cols_out (may be NULL) to the columns used, or a negative
+ * value if dst is too small (cannot happen with the buffer sizes the rows use).
+ */
+static inline int ishi_cut(const char *text, size_t n, int skip_cols, int max_cols, const char *ellipsis,
+                           int fit, char *dst, size_t dst_sz, int *cols_out)
 {
-    return ishi_clip_span(text, SIZE_MAX, 0, max_cols, buf, cap, cols_out);
+    char san[ISHI_CLIP_CAP];
+    char ell[ISHI_ELLIPSIS_CAP];
+    const char *ell_ptr = NULL;
+    size_t san_len;
+    int rc;
+
+    if (cols_out != NULL) {
+        *cols_out = 0;
+    }
+    if (dst_sz == 0) {
+        return ISHIDATAMI_ERR_BUFFER;
+    }
+    dst[0] = '\0';
+    if (max_cols <= 0) {
+        return 0;
+    }
+    san_len = ishi_sanitize(text, n, skip_cols, max_cols + 1, 0, san, sizeof san);
+    if (ellipsis != NULL && ellipsis[0] != '\0') {
+        if (ishi_sanitize(ellipsis, SIZE_MAX, 0, ISHI_ELLIPSIS_COLS, 1, ell, sizeof ell) > 0) {
+            ell_ptr = ell;
+        }
+    }
+    if (fit) {
+        rc = irodori_fit(dst, dst_sz, san, san_len, max_cols, ell_ptr, IRODORI_ALIGN_LEFT);
+    } else {
+        rc = irodori_truncate(dst, dst_sz, san, san_len, max_cols, ell_ptr);
+    }
+    if (rc < 0) {
+        dst[0] = '\0';
+        return rc;
+    }
+    if (cols_out != NULL) {
+        *cols_out = fit ? max_cols : irodori_width(dst, (size_t)rc);
+    }
+    return rc;
 }
 
-/* Display columns of the first `n` bytes of `text` (to the NUL at most), counted like the clip
- * above (controls 0, invalid bytes 1), saturating at ISHIDATAMI_MAX_COORD. */
+/* Display columns of the first `n` bytes of `text` (to the NUL at most), counted like the
+ * sanitizer (controls 0, invalid bytes 1), saturating at ISHIDATAMI_MAX_COORD. */
 static inline int ishi_span_cols(const char *text, size_t n)
 {
     int cols = 0;
@@ -271,11 +322,9 @@ static inline int ishi_span_cols(const char *text, size_t n)
 /* Display columns of `text` after sanitizing (at most ISHIDATAMI_MAX_VIEW_WIDTH counted). */
 static inline int ishi_text_cols(const char *text)
 {
-    char scratch[ISHI_CLIP_CAP];
-    int cols = 0;
+    int cols = ishi_span_cols(text, SIZE_MAX);
 
-    (void)ishi_clip(text, ISHIDATAMI_MAX_VIEW_WIDTH, scratch, sizeof scratch, &cols);
-    return cols;
+    return cols > ISHIDATAMI_MAX_VIEW_WIDTH ? ISHIDATAMI_MAX_VIEW_WIDTH : cols;
 }
 
 /* ---- rows ----------------------------------------------------------------------------- */
@@ -303,14 +352,20 @@ static inline void ishi_row_begin(IshiRow *r, IshiOut *o, int x, int y, int w, i
 /*
  * Write prefix + text + suffix (prefix and suffix are short ASCII, never clipped before
  * the text is) in `style`, using at most min(limit, remaining) columns (limit < 0 = no
- * limit). With pad != 0 the segment is padded with spaces to exactly that width (inside
- * the style, so a reverse-video cursor row is a solid bar). Returns 0 or a negative error.
+ * limit). The text is cut by Irodori to what is left; `ellipsis` (NULL = hard cut) marks the cut.
+ * With pad != 0 the segment is padded with spaces to exactly that width (inside the style, so a
+ * reverse-video cursor row is a solid bar). Returns 0 or a negative error.
+ *
+ * The colour level is applied by irodori_render, which degrades the style to it (RGB at 256 / 16
+ * colours, indexed 16..255 at 16, everything at NONE): the widgets never degrade by hand.
  */
 static inline int ishi_row_seg(IshiRow *r, const char *prefix, const char *text, const char *suffix,
-                               int limit, int pad, IrodoriStyle style)
+                               int limit, int pad, const char *ellipsis, IrodoriStyle style)
 {
     char buf[ISHI_ROW_BUF];
+    char padded[ISHI_ROW_BUF];
     char out[ISHI_ROW_BUF + ISHI_SGR_SLACK];
+    const char *src = buf;
     size_t len = 0;
     int avail = r->rem;
     int used = 0;
@@ -327,34 +382,47 @@ static inline int ishi_row_seg(IshiRow *r, const char *prefix, const char *text,
     if (suffix != NULL) {
         suffix_cols = (int)strlen(suffix);
     }
+    buf[0] = '\0';
     if (prefix != NULL) {
-        len += ishi_clip(prefix, avail, buf + len, ISHI_CLIP_CAP - len, &c);
+        rc = ishi_cut(prefix, SIZE_MAX, 0, avail, NULL, 0, buf + len, sizeof buf - len, &c);
+        if (rc < 0) {
+            return ISHIDATAMI_ERR_ARG; /* unreachable with the buffer sizes above */
+        }
+        len += (size_t)rc;
         used += c;
     }
     if (text != NULL && avail - used - suffix_cols > 0) {
-        len += ishi_clip(text, avail - used - suffix_cols, buf + len, ISHI_CLIP_CAP - len, &c);
+        rc = ishi_cut(text, SIZE_MAX, 0, avail - used - suffix_cols, ellipsis, 0, buf + len,
+                      sizeof buf - len, &c);
+        if (rc < 0) {
+            return ISHIDATAMI_ERR_ARG; /* unreachable unless an absurd ellipsis fills the buffer */
+        }
+        len += (size_t)rc;
         used += c;
     }
-    if (suffix != NULL && used + suffix_cols <= avail && len + (size_t)suffix_cols < ISHI_CLIP_CAP) {
+    if (suffix != NULL && used + suffix_cols <= avail && len + (size_t)suffix_cols < sizeof buf) {
         memcpy(buf + len, suffix, (size_t)suffix_cols);
         len += (size_t)suffix_cols;
         used += suffix_cols;
     } else if (suffix != NULL && used < avail) {
         int part = avail - used; /* clip the suffix to what is left */
 
-        if (part > 0 && len + (size_t)part < ISHI_CLIP_CAP) {
+        if (part > 0 && len + (size_t)part < sizeof buf) {
             memcpy(buf + len, suffix, (size_t)part);
             len += (size_t)part;
             used += part;
         }
     }
+    buf[len] = '\0';
     if (pad != 0 && used < avail) {
-        memset(buf + len, ' ', (size_t)(avail - used));
-        len += (size_t)(avail - used);
+        rc = irodori_pad(padded, sizeof padded, buf, len, avail, IRODORI_ALIGN_LEFT);
+        if (rc < 0) {
+            return ISHIDATAMI_ERR_ARG; /* unreachable with the buffer sizes above */
+        }
+        src = padded;
         used = avail;
     }
-    buf[len] = '\0';
-    rc = irodori_render(out, sizeof out, buf, style, r->level);
+    rc = irodori_render(out, sizeof out, src, style, r->level);
     if (rc < 0) {
         return ISHIDATAMI_ERR_ARG; /* unreachable with the buffer sizes above */
     }
@@ -364,9 +432,10 @@ static inline int ishi_row_seg(IshiRow *r, const char *prefix, const char *text,
 }
 
 /*
- * Write the span of `text` (`n` bytes at most, see ishi_clip_span) in `style`, skipping `skip`
+ * Write the span of `text` (`n` bytes at most, see ishi_sanitize) in `style`, skipping `skip`
  * columns on the left and using at most min(limit, remaining) columns (limit < 0 = no limit).
- * With pad != 0 the segment is padded with spaces to exactly that width (inside the style).
+ * The right edge is cut by Irodori (hard cut, no ellipsis: a scrolled line shows the rest when
+ * scrolled). With pad != 0 the segment is irodori_fit'ted to exactly that width (inside the style).
  * Nothing is written for an empty segment without padding. Returns 0 or a negative error.
  */
 static inline int ishi_row_text(IshiRow *r, const char *text, size_t n, int skip, int limit, int pad,
@@ -374,7 +443,6 @@ static inline int ishi_row_text(IshiRow *r, const char *text, size_t n, int skip
 {
     char buf[ISHI_ROW_BUF];
     char out[ISHI_ROW_BUF + ISHI_SGR_SLACK];
-    size_t len;
     int avail = r->rem;
     int used = 0;
     int rc;
@@ -385,16 +453,13 @@ static inline int ishi_row_text(IshiRow *r, const char *text, size_t n, int skip
     if (avail <= 0) {
         return 0;
     }
-    len = ishi_clip_span(text, n, skip, avail, buf, ISHI_CLIP_CAP, &used);
-    if (pad != 0 && used < avail) {
-        memset(buf + len, ' ', (size_t)(avail - used));
-        len += (size_t)(avail - used);
-        used = avail;
+    rc = ishi_cut(text, n, skip, avail, NULL, pad != 0, buf, sizeof buf, &used);
+    if (rc < 0) {
+        return ISHIDATAMI_ERR_ARG; /* unreachable with the buffer sizes above */
     }
-    if (len == 0) {
+    if (rc == 0) {
         return 0;
     }
-    buf[len] = '\0';
     rc = irodori_render(out, sizeof out, buf, style, r->level);
     if (rc < 0) {
         return ISHIDATAMI_ERR_ARG; /* unreachable with the buffer sizes above */
